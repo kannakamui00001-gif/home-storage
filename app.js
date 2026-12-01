@@ -3,26 +3,24 @@
    INVENTORY SYSTEM
 ========================= */
 
-// 1. โหลดข้อมูลจาก localStorage
-const STORAGE_KEY = "homeStorageItemsV1";
+// 1. โหลดข้อมูลสิ่งของจาก API
+let items = [];
 
-function loadItems() {
-    const saved = localStorage.getItem(STORAGE_KEY);
-
-    if (saved === null) {
-        return [];
-    }
-
+async function loadItemsFromAPI() {
     try {
-        const data = JSON.parse(saved);
-        return Array.isArray(data) ? data : [];
+        const response = await fetch("api/items.php");
+
+        if (!response.ok) {
+            throw new Error("โหลดข้อมูลสิ่งของไม่สำเร็จ");
+        }
+
+        items = await response.json();
+
     } catch (error) {
-        console.error("โหลดข้อมูลไม่สำเร็จ", error);
-        return [];
+        console.error("โหลดข้อมูลสิ่งของไม่สำเร็จ", error);
+        alert("ไม่สามารถโหลดข้อมูลสิ่งของจากฐานข้อมูลได้");
     }
 }
-
-let items = loadItems();
 
 
 // 2. เลือก HTML Elements
@@ -127,10 +125,6 @@ addItemLocationBtn.addEventListener("click", function () {
 // null หมายถึงกำลังเพิ่มสิ่งของใหม่
 let editingItemId = null;
 
-// 3. บันทึกข้อมูล
-function saveItems() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-}
 
 
 // 4. แสดงรายการสิ่งของ
@@ -322,9 +316,9 @@ closeItemDialog.addEventListener("click", closeForm);
 cancelItemBtn.addEventListener("click", closeForm);
 
 
-// 9. เพิ่มสิ่งของใหม่
+// 9. เพิ่มและแก้ไขสิ่งของผ่าน API
 
-itemForm.addEventListener("submit", function (event) {
+itemForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
     const name = itemName.value.trim();
@@ -346,136 +340,132 @@ itemForm.addEventListener("submit", function (event) {
         alert("สิ่งของแบบแยกชิ้น เพิ่มได้ครั้งละ 1 ชิ้น");
         return;
     }
-    
-const locationRows = [
-    ...itemLocationsContainer.querySelectorAll(".item-location-row")
-];
 
-const storageLocations = [];
-const usedLocationIds = new Set();
+    const locationRows = [
+        ...itemLocationsContainer.querySelectorAll(".item-location-row")
+    ];
 
-for (const row of locationRows) {
-    const locationId =
-        row.querySelector(".item-location-select").value;
+    const storageLocations = [];
+    const usedLocationIds = new Set();
 
-    const locationQuantity = Number(
-        row.querySelector(".item-location-quantity").value
-    );
+    for (const row of locationRows) {
+        const locationId =
+            row.querySelector(".item-location-select").value;
 
-    if (!locationId) {
-        alert("กรุณาเลือกตำแหน่งจัดเก็บให้ครบ");
-        return;
+        const locationQuantity = Number(
+            row.querySelector(".item-location-quantity").value
+        );
+
+        if (!locationId) {
+            alert("กรุณาเลือกตำแหน่งจัดเก็บให้ครบ");
+            return;
+        }
+
+        if (usedLocationIds.has(locationId)) {
+            alert("ห้ามเลือกตำแหน่งเดิมซ้ำ");
+            return;
+        }
+
+        if (
+            !Number.isSafeInteger(locationQuantity) ||
+            locationQuantity < 1 ||
+            locationQuantity > 999999
+        ) {
+            alert("กรุณากรอกจำนวนในแต่ละตำแหน่งให้ถูกต้อง");
+            return;
+        }
+
+        usedLocationIds.add(locationId);
+
+        storageLocations.push({
+            locationId: locationId,
+            quantity: locationQuantity
+        });
     }
 
-    if (usedLocationIds.has(locationId)) {
-        alert("ห้ามเลือกตำแหน่งเดิมซ้ำ");
+    const storedQuantity = storageLocations.reduce(
+        (total, entry) => total + entry.quantity,
+        0
+    );
+
+    if (
+        storageLocations.length > 0 &&
+        storedQuantity !== quantity
+    ) {
+        alert("จำนวนในตำแหน่งต่าง ๆ ต้องรวมกันเท่ากับจำนวนสิ่งของทั้งหมด");
         return;
     }
 
     if (
-        !Number.isSafeInteger(locationQuantity) ||
-        locationQuantity < 1 ||
-        locationQuantity > 999999
+        itemStatus.value === "available" &&
+        storageLocations.length === 0
     ) {
-        alert("กรุณากรอกจำนวนในแต่ละตำแหน่งให้ถูกต้อง");
+        alert("กรุณาเลือกตำแหน่งจัดเก็บ หรือเปลี่ยนสถานะเป็นไม่ทราบตำแหน่ง");
         return;
     }
 
-    usedLocationIds.add(locationId);
-
-    storageLocations.push({
-        locationId: locationId,
-        quantity: locationQuantity
-    });
-}
-
-const storedQuantity = storageLocations.reduce(
-    (total, entry) => total + entry.quantity,
-    0
-);
-
-if (storageLocations.length > 0 && storedQuantity !== quantity) {
-    alert("จำนวนในตำแหน่งต่าง ๆ ต้องรวมกันเท่ากับจำนวนสิ่งของทั้งหมด");
-    return;
-}
-
-if (itemStatus.value === "available" && storageLocations.length === 0) {
-    alert("กรุณาเลือกตำแหน่งจัดเก็บ หรือเปลี่ยนสถานะเป็นไม่ทราบตำแหน่ง");
-    return;
-}
-
-    let nextItems;
-
-    if (editingItemId === null) {
-        // เพิ่มรายการใหม่
-        
-    const newItem = {
-        id: "IT-" + crypto.randomUUID(),
+    // เตรียมข้อมูลส่งให้ API
+    const itemData = {
         name: name,
         category: category,
         type: itemType.value,
         quantity: quantity,
         status: itemStatus.value,
-        storageLocations: storageLocations,
-        createdBy: memberSelect.value,
-        createdAt: new Date().toISOString()
+        storageLocations: storageLocations
     };
 
+    // เลือก POST หรือ PUT ตามสถานะการแก้ไข
+    const isEditing = editingItemId !== null;
 
-        nextItems = [...items, newItem];
+    if (isEditing) {
+        itemData.id = editingItemId;
+    }
 
-    } else {
-        // แก้ไขรายการเดิม
-        const existingItem = items.find(
-            item => item.id === editingItemId
-        );
+    try {
+        const response = await fetch("api/items.php", {
+            method: isEditing ? "PUT" : "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(itemData)
+        });
 
-        if (!existingItem) {
-            alert("ไม่พบสิ่งของที่ต้องการแก้ไข");
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.error || "บันทึกข้อมูลไม่สำเร็จ");
             return;
         }
 
-        nextItems = items.map(function (item) {
-            if (item.id !== editingItemId) {
-                return item;
-            }
+        // รับข้อมูลล่าสุดที่ API ส่งกลับมา
+        if (isEditing) {
+            items = items.map(function (item) {
+                return item.id === editingItemId
+                    ? result.item
+                    : item;
+            });
+        } else {
+            items.push(result.item);
+        }
 
-            return {
-                ...item,
-                name: name,
-                category: category,
-                type: itemType.value,
-                quantity: quantity,
-                status: itemStatus.value,
-                storageLocations: storageLocations,
-                updatedBy: memberSelect.value,
-                updatedAt: new Date().toISOString()
-            };
-        });
-    }
+        refreshInventory();
 
-    // บันทึกลง localStorage
-    try {
-        localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify(nextItems)
-        );
+        itemDialog.close();
+        itemForm.reset();
+        itemLocationsContainer.replaceChildren();
+        editingItemId = null;
+
+        alert(result.message);
+
     } catch (error) {
-        console.error(error);
-        alert("บันทึกข้อมูลไม่สำเร็จ");
-        return;
+        console.error("บันทึกข้อมูลไม่สำเร็จ:", error);
+        alert("ไม่สามารถเชื่อมต่อกับ API ได้");
     }
-
-    items = nextItems;
-
-    refreshInventory();
-    itemDialog.close();
-    editingItemId = null;
 });
 
 
-// ลบสิ่งของ
-function deleteItem(id) {
+// ลบสิ่งของผ่าน API
+async function deleteItem(id) {
     const item = items.find(function (item) {
         return item.id === id;
     });
@@ -492,23 +482,33 @@ function deleteItem(id) {
         return;
     }
 
-    const nextItems = items.filter(function (item) {
-        return item.id !== id;
-    });
-
     try {
-        localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify(nextItems)
+        const response = await fetch(
+            `api/items.php?id=${encodeURIComponent(id)}`,
+            {
+                method: "DELETE"
+            }
         );
-    } catch (error) {
-        console.error(error);
-        alert("ลบข้อมูลไม่สำเร็จ");
-        return;
-    }
 
-    items = nextItems;
-    refreshInventory();
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.error || "ลบข้อมูลไม่สำเร็จ");
+            return;
+        }
+
+        items = items.filter(function (item) {
+            return item.id !== id;
+        });
+
+        refreshInventory();
+
+        alert(result.message);
+
+    } catch (error) {
+        console.error("ลบข้อมูลไม่สำเร็จ:", error);
+        alert("ไม่สามารถเชื่อมต่อกับ API ได้");
+    }
 }
 
 
@@ -1073,6 +1073,7 @@ if (type === "house") {
 // แสดงข้อมูลเมื่อเปิดเว็บ
 async function initApp() {
     await loadLocationsFromAPI();
+    await loadItemsFromAPI();
 
     renderLocations();
     refreshInventory();
