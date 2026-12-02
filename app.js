@@ -1617,3 +1617,54 @@ async function initApp() {
 initApp();
 
 
+
+
+/* =========================
+   BACKUP & RESTORE
+========================= */
+const restoreForm = document.getElementById("restoreForm");
+const backupFileInput = document.getElementById("backupFile");
+const restoreBtn = document.getElementById("restoreBtn");
+const backupMessage = document.getElementById("backupMessage");
+
+if (restoreForm) {
+    restoreForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const file = backupFileInput.files && backupFileInput.files[0];
+        if (!file) {
+            backupMessage.textContent = "ກະລຸນາເລືອກໄຟລ໌ Backup ກ່ອນ";
+            backupMessage.className = "backup-message error";
+            return;
+        }
+        if (!confirm("ຢືນຢັນການ Restore ບໍ? ຂໍ້ມູນໃນ Database ປັດຈຸບັນຈະຖືກແທນທີ່. ແນະນຳໃຫ້ດາວໂຫຼດ Backup ປັດຈຸບັນກ່ອນ.")) return;
+
+        const formData = new FormData();
+        formData.append("backup_file", file);
+        restoreBtn.disabled = true;
+        restoreBtn.textContent = "ກຳລັງກູ້ຄືນ...";
+        backupMessage.textContent = "ກຳລັງກວດສອບໄຟລ໌ ແລະ ກູ້ຄືນຂໍ້ມູນ...";
+        backupMessage.className = "backup-message";
+        try {
+            const response = await fetch("api/backup.php", { method: "POST", body: formData });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Restore ບໍ່ສຳເລັດ");
+            backupMessage.textContent = result.message || "Restore ສຳເລັດ";
+            backupMessage.className = "backup-message success";
+            await loadMembersFromAPI();
+            renderHistoryMembers();
+            await loadLocationsFromAPI();
+            await loadItemsFromAPI();
+            renderLocations();
+            refreshInventory();
+            await Promise.all([loadActivityHistory(), loadReportsFromAPI()]);
+            alert("ກູ້ຄືນຂໍ້ມູນສຳເລັດແລ້ວ. ໜ້າເວັບຈະໂຫຼດໃໝ່.");
+            window.location.reload();
+        } catch (error) {
+            backupMessage.textContent = error.message;
+            backupMessage.className = "backup-message error";
+        } finally {
+            restoreBtn.disabled = false;
+            restoreBtn.textContent = "ກູ້ຄືນຂໍ້ມູນ";
+        }
+    });
+}

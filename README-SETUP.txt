@@ -70,3 +70,12 @@ NOTES
 - Reports use quantity as the number of physical pieces and also show the number of item records.
 - The borrowed-items card was replaced with item-record count because the borrow/return feature has not been implemented yet.
 - This update was syntax-checked, but it has not been integration-tested against your local MySQL database.
+
+BACKUP & RESTORE UPDATE
+- New page: Backup & Restore.
+- Download a full database backup as a JSON file from api/backup.php?download=1.
+- Restore accepts only this application's supported JSON backup format, validates the table/column structure, and uses a database transaction.
+- Restore replaces current table data. Always download a fresh backup before restoring.
+- No database migration is required. Keep your existing api/db.php and api/locations.php.
+- PHP upload_max_filesize and post_max_size should allow at least 25M if your backup is large.
+- Use only on a trusted local environment; do not expose this backup/restore endpoint publicly without authentication and access controls.

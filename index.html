@@ -59,6 +59,11 @@
                     การแจ้งเตือน
                 </a>
 
+                <a href="#backup" class="nav-link">
+                    <span class="nav-icon">⬇</span>
+                    Backup &amp; Restore
+                </a>
+
                 <a href="#history" class="nav-link">
                     <span class="nav-icon">↻</span>
                     ประวัติกิจกรรม
@@ -505,6 +510,34 @@
             <section class="placeholder-section" id="notifications">
                 <h2>การแจ้งเตือน</h2>
                 <p>ส่วนนี้จะใช้แสดงสิ่งของที่ต้องตรวจสอบและรายการที่ยังไม่คืน</p>
+            </section>
+
+            <section class="backup-section" id="backup">
+                <div class="backup-header">
+                    <div>
+                        <h2>Backup &amp; Restore</h2>
+                        <p>ສຳຮອງ ແລະ ກູ້ຄືນຂໍ້ມູນ Home Storage</p>
+                    </div>
+                </div>
+                <div class="backup-grid">
+                    <article class="backup-card">
+                        <div class="backup-card-icon">⬇</div>
+                        <h3>ສຳຮອງຂໍ້ມູນ (Backup)</h3>
+                        <p>ດາວໂຫຼດຂໍ້ມູນທຸກຕາຕະລາງໃນ Database ເປັນໄຟລ໌ JSON ເພື່ອເກັບໄວ້.</p>
+                        <a class="btn-primary backup-download" href="api/backup.php?download=1">ດາວໂຫຼດ Backup</a>
+                    </article>
+                    <article class="backup-card">
+                        <div class="backup-card-icon">↥</div>
+                        <h3>ກູ້ຄືນຂໍ້ມູນ (Restore)</h3>
+                        <p>ເລືອກໄຟລ໌ Backup ທີ່ເຄີຍດາວໂຫຼດຈາກລະບົບນີ້. ຂໍ້ມູນປັດຈຸບັນຈະຖືກແທນທີ່.</p>
+                        <form id="restoreForm" class="restore-form">
+                            <input type="file" id="backupFile" name="backup_file" accept=".json,application/json" required>
+                            <button type="submit" class="btn-danger" id="restoreBtn">ກູ້ຄືນຂໍ້ມູນ</button>
+                        </form>
+                    </article>
+                </div>
+                <p class="backup-warning">⚠️ ຄຳເຕືອນ: ການ Restore ຈະຂຽນທັບຂໍ້ມູນປັດຈຸບັນ. ກະລຸນາສຳຮອງຂໍ້ມູນປັດຈຸບັນກ່ອນ ແລະ ຢ່າປິດໜ້ານີ້ຂະນະກູ້ຄືນ.</p>
+                <p id="backupMessage" class="backup-message" role="status" aria-live="polite"></p>
             </section>
 
             <section class="history-section" id="history">
