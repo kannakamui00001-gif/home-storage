@@ -42,3 +42,9 @@ Activity History update:
 - Search and filters support action type and member.
 - No additional SQL migration is needed for this history-page update.
 - Existing rows where member_id is NULL will display as "ບໍ່ລະບຸສະມາຊິກ".
+
+UPDATE: INVENTORY SEARCH
+- Search item name, item code, category, status, and full storage-location path.
+- Filter by category, status, and storage location.
+- Use the clear button to reset all search conditions.
+- No database migration is required for this update.

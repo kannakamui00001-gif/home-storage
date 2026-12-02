@@ -26,6 +26,11 @@ async function loadItemsFromAPI() {
 // 2. เลือก HTML Elements
 const itemTableBody = document.getElementById("itemTableBody");
 const searchItem = document.getElementById("searchItem");
+const clearItemSearch = document.getElementById("clearItemSearch");
+const filterItemCategory = document.getElementById("filterItemCategory");
+const filterItemStatus = document.getElementById("filterItemStatus");
+const filterItemLocation = document.getElementById("filterItemLocation");
+const searchResultCount = document.getElementById("searchResultCount");
 const emptyMessage = document.getElementById("emptyMessage");
 
 const totalItems = document.getElementById("totalItems");
@@ -275,23 +280,73 @@ function updateInventorySummary() {
 }
 
 
-// 6. ค้นหาสิ่งของ
+// 6. ค้นหาและกรองสิ่งของ
+function updateInventoryFilterOptions() {
+    const selectedCategory = filterItemCategory.value;
+    const selectedLocation = filterItemLocation.value;
+    const categories = [...new Set(items.map(item => String(item.category || "").trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "th"));
+
+    filterItemCategory.replaceChildren(new Option("ทุกหมวดหมู่", ""));
+    categories.forEach(category => filterItemCategory.add(new Option(category, category)));
+    if (categories.includes(selectedCategory)) filterItemCategory.value = selectedCategory;
+
+    const locationOptions = locations.filter(location => location.type !== "house").slice()
+        .sort((a, b) => getLocationPath(a).localeCompare(getLocationPath(b), "th"));
+    filterItemLocation.replaceChildren(new Option("ทุกตำแหน่ง", ""));
+    locationOptions.forEach(location => filterItemLocation.add(new Option(getLocationPath(location), location.id)));
+    if (locationOptions.some(location => String(location.id) === selectedLocation)) filterItemLocation.value = selectedLocation;
+}
+
 function refreshInventory() {
-    const keyword = searchItem.value.trim().toLowerCase();
+    updateInventoryFilterOptions();
+    const keyword = searchItem.value.trim().toLocaleLowerCase();
+    const selectedCategory = filterItemCategory.value;
+    const selectedStatus = filterItemStatus.value;
+    const selectedLocation = filterItemLocation.value;
 
     const filtered = items.filter(function (item) {
-        return (
-            item.name.toLowerCase().includes(keyword) ||
-            item.id.toLowerCase().includes(keyword) ||
-            item.category.toLowerCase().includes(keyword)
+        const storageLocations = item.storageLocations || [];
+        const locationText = storageLocations.map(entry => {
+            const location = locations.find(loc => String(loc.id) === String(entry.locationId));
+            return location ? getLocationPath(location) : "ไม่พบตำแหน่งจัดเก็บ";
+        }).join(" ");
+        const searchableText = [item.id, item.name, item.category,
+            item.status === "available" ? "พร้อมใช้งาน" : "ไม่ทราบตำแหน่ง", locationText]
+            .join(" ").toLocaleLowerCase();
+        const matchesKeyword = !keyword || searchableText.includes(keyword);
+        const matchesCategory = !selectedCategory || item.category === selectedCategory;
+        const matchesStatus = !selectedStatus || item.status === selectedStatus;
+        const matchesLocation = !selectedLocation || storageLocations.some(
+            entry => String(entry.locationId) === String(selectedLocation)
         );
+        return matchesKeyword && matchesCategory && matchesStatus && matchesLocation;
     });
 
     renderItems(filtered);
     updateInventorySummary();
+    const hasFilters = Boolean(keyword || selectedCategory || selectedStatus || selectedLocation);
+    searchResultCount.textContent = hasFilters
+        ? `ພົບ ${filtered.length} ລາຍການ ຈາກທັງໝົດ ${items.length} ລາຍການ`
+        : `ທັງໝົດ ${items.length} ລາຍການ`;
+    clearItemSearch.hidden = !hasFilters;
+    emptyMessage.textContent = hasFilters
+        ? "ບໍ່ພົບສິ່ງຂອງທີ່ກົງກັບການຄົ້ນຫາ"
+        : "ຍັງບໍ່ມີສິ່ງຂອງໃນລາຍການ";
 }
 
 searchItem.addEventListener("input", refreshInventory);
+filterItemCategory.addEventListener("change", refreshInventory);
+filterItemStatus.addEventListener("change", refreshInventory);
+filterItemLocation.addEventListener("change", refreshInventory);
+clearItemSearch.addEventListener("click", function () {
+    searchItem.value = "";
+    filterItemCategory.value = "";
+    filterItemStatus.value = "";
+    filterItemLocation.value = "";
+    refreshInventory();
+    searchItem.focus();
+});
 
 
 // 7. เปิดฟอร์มเพิ่มสิ่งของ

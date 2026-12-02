@@ -215,14 +215,31 @@
                     </div>
                 </div>
 
-                <!-- ช่องค้นหา -->
-                <div class="inventory-toolbar">
-                    <input
-                        type="search"
-                        id="searchItem"
-                        placeholder="ค้นหาชื่อสิ่งของหรือรหัส..."
-                        aria-label="ค้นหาสิ่งของ"
-                    >
+                <!-- ค้นหาและกรองสิ่งของ -->
+                <div class="inventory-search-panel">
+                    <div class="inventory-search-main">
+                        <span class="search-symbol" aria-hidden="true">⌕</span>
+                        <input type="search" id="searchItem"
+                            placeholder="ค้นหาชื่อสิ่งของ, รหัส, หมวดหมู่ ຫຼື ຕຳແໜ່ງ..."
+                            aria-label="ค้นหาสิ่งของ" autocomplete="off">
+                        <button type="button" id="clearItemSearch" class="search-clear" hidden>ລ້າງ</button>
+                    </div>
+                    <div class="inventory-search-filters">
+                        <label><span>หมวดหมู่</span>
+                            <select id="filterItemCategory"><option value="">ทุกหมวดหมู่</option></select>
+                        </label>
+                        <label><span>สถานะ</span>
+                            <select id="filterItemStatus">
+                                <option value="">ทุกสถานะ</option>
+                                <option value="available">พร้อมใช้งาน</option>
+                                <option value="unknown">ไม่ทราบตำแหน่ง</option>
+                            </select>
+                        </label>
+                        <label><span>ตำแหน่งจัดเก็บ</span>
+                            <select id="filterItemLocation"><option value="">ทุกตำแหน่ง</option></select>
+                        </label>
+                    </div>
+                    <p class="search-result-count" id="searchResultCount" aria-live="polite">ກຳລັງໂຫຼດລາຍການ...</p>
                 </div>
 
                 <!-- ตารางสิ่งของ -->
@@ -438,6 +455,8 @@
 
                 </form>
             </dialog>
+
+            </section>
 
 
             <section class="placeholder-section" id="borrowed">
