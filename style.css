@@ -1078,3 +1078,34 @@ select {
     margin-top: 3px;
     color: #666;
 }
+
+/* =========================
+   MEMBER MANAGEMENT
+========================= */
+.member-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.user-info select { max-width: 190px; }
+.member-manage-btn {
+    padding: 7px 10px;
+    white-space: nowrap;
+    font-size: 12px;
+}
+.members-dialog { width: min(520px, calc(100% - 32px)); }
+.members-list-heading { margin: 22px 0 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.members-list-heading h3 { font-size: 15px; }
+.members-list { display: flex; flex-direction: column; gap: 8px; }
+.member-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px; }
+.member-row-info { min-width: 0; }
+.member-row-name { font-weight: 600; overflow-wrap: anywhere; }
+.member-row-status { color: var(--text-muted); font-size: 11px; }
+.member-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.member-row-actions button { padding: 6px 9px; font-size: 11px; }
+.member-row.inactive { opacity: .65; background: #f8fafc; }
+@media (max-width: 700px) {
+    .member-controls { flex: 1; flex-wrap: wrap; }
+    .member-controls select { max-width: 100%; }
+    .member-manage-btn { padding: 7px 9px; }
+}

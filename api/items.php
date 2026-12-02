@@ -1,4 +1,8 @@
 <?php
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+
 header("Content-Type: application/json; charset=utf-8");
 
 require_once "db.php";
@@ -162,19 +166,45 @@ function insertItemLocations(PDO $pdo, string $itemId, array $storageLocations)
     }
 }
 
+function requireCurrentMember(PDO $pdo): int
+{
+    $memberId = filter_var(
+        $_SESSION["current_member_id"] ?? null,
+        FILTER_VALIDATE_INT
+    );
+
+    if (!$memberId || $memberId < 1) {
+        sendJson(["error" => "ກະລຸນາເລືອກສະມາຊິກກ່ອນບັນທຶກ"], 401);
+    }
+
+    $check = $pdo->prepare(
+        "SELECT id FROM members WHERE id = :id AND is_active = 1"
+    );
+    $check->execute(["id" => $memberId]);
+
+    if (!$check->fetch(PDO::FETCH_ASSOC)) {
+        unset($_SESSION["current_member_id"]);
+        sendJson(["error" => "ສະມາຊິກທີ່ເລືອກບໍ່ໄດ້ໃຊ້ງານແລ້ວ ກະລຸນາເລືອກໃໝ່"], 401);
+    }
+
+    return (int) $memberId;
+}
+
 function addActivityLog(
     PDO $pdo,
     ?string $itemId,
+    int $memberId,
     string $action,
     string $description
 ) {
     $statement = $pdo->prepare(
         "INSERT INTO activity_logs (item_id, member_id, action, description)
-         VALUES (:item_id, NULL, :action, :description)"
+         VALUES (:item_id, :member_id, :action, :description)"
     );
 
     $statement->execute([
         "item_id" => $itemId,
+        "member_id" => $memberId,
         "action" => $action,
         "description" => $description
     ]);
@@ -280,6 +310,7 @@ try {
     }
 
     if ($method === "POST") {
+        $memberId = requireCurrentMember($pdo);
         $data = validateItemData(readJsonBody());
 
         $pdo->beginTransaction();
@@ -292,7 +323,7 @@ try {
             "INSERT INTO items
                 (id, name, category, type, quantity, status, created_by)
              VALUES
-                (:id, :name, :category, :type, :quantity, :status, NULL)"
+                (:id, :name, :category, :type, :quantity, :status, :created_by)"
         );
 
         $statement->execute([
@@ -301,7 +332,8 @@ try {
             "category" => $data["category"],
             "type" => $data["type"],
             "quantity" => $data["quantity"],
-            "status" => $data["status"]
+            "status" => $data["status"],
+            "created_by" => $memberId
         ]);
 
         insertItemLocations($pdo, $itemId, $data["storageLocations"]);
@@ -309,6 +341,7 @@ try {
         addActivityLog(
             $pdo,
             $itemId,
+            $memberId,
             "create",
             "เพิ่มสิ่งของ: " . $data["name"]
         );
@@ -322,6 +355,7 @@ try {
     }
 
     if ($method === "PUT") {
+        $memberId = requireCurrentMember($pdo);
         $input = readJsonBody();
         $itemId = trim($input["id"] ?? "");
 
@@ -374,6 +408,7 @@ try {
         addActivityLog(
             $pdo,
             $itemId,
+            $memberId,
             "update",
             "แก้ไขข้อมูลสิ่งของ: " . $data["name"]
         );
@@ -387,6 +422,7 @@ try {
     }
 
     if ($method === "DELETE") {
+        $memberId = requireCurrentMember($pdo);
         $itemId = trim($_GET["id"] ?? "");
 
         if ($itemId === "") {
@@ -409,6 +445,7 @@ try {
         addActivityLog(
             $pdo,
             $itemId,
+            $memberId,
             "delete",
             "ลบสิ่งของ: " . $item["name"]
         );

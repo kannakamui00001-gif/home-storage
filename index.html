@@ -91,11 +91,14 @@
                     <div class="user-info">
                         <label for="memberSelect">สมาชิกที่กำลังใช้งาน</label>
 
-                        <select id="memberSelect">
-                            <option value="สมาชิก A">สมาชิก A</option>
-                            <option value="สมาชิก B">สมาชิก B</option>
-                            <option value="สมาชิก C">สมาชิก C</option>
-                        </select>
+                        <div class="member-controls">
+                            <select id="memberSelect" aria-label="เลือกสมาชิกที่กำลังใช้งาน">
+                                <option value="">-- ເລືອກສະມາຊິກ --</option>
+                            </select>
+                            <button type="button" class="btn-secondary member-manage-btn" id="manageMembersBtn">
+                                ຈັດການສະມາຊິກ
+                            </button>
+                        </div>
                     </div>
                 </div>
             </header>
@@ -108,7 +111,7 @@
 
                         <h2>
                             สวัสดี,
-                            <span id="welcomeName">สมาชิก A</span>
+                            <span id="welcomeName">ຍັງບໍ່ໄດ້ເລືອກ</span>
                         </h2>
 
                         <p>มาดูกันว่าตอนนี้สิ่งของในบ้านเป็นอย่างไรบ้าง</p>
@@ -277,7 +280,34 @@
                     </p>
                 </div>
                     
-                <!-- ฟอร์มเพิ่มสิ่งของ -->
+                <!-- ຈັດການສະມາຊິກ -->
+                <dialog id="membersDialog" class="item-dialog members-dialog">
+                    <div class="item-form">
+                        <div class="form-heading">
+                            <h2>ຈັດການສະມາຊິກ</h2>
+                            <button type="button" id="closeMembersDialog" class="close-dialog" aria-label="ປິດ">×</button>
+                        </div>
+
+                        <form id="memberForm">
+                            <div class="form-group">
+                                <label for="memberNameInput">ຊື່ສະມາຊິກ *</label>
+                                <input type="text" id="memberNameInput" maxlength="100" required placeholder="ເຊັ່ນ ພໍ່, ແມ່, ນ້ອງ">
+                            </div>
+                            <div class="form-actions">
+                                <button type="button" id="cancelMemberEditBtn" class="btn-secondary" hidden>ຍົກເລີກແກ້ໄຂ</button>
+                                <button type="submit" class="btn-primary" id="saveMemberBtn">+ ເພີ່ມສະມາຊິກ</button>
+                            </div>
+                            <p id="memberFormError" class="form-error" role="alert" hidden></p>
+                        </form>
+
+                        <div class="members-list-heading"><h3>ລາຍຊື່ສະມາຊິກ</h3></div>
+                        <div id="membersList" class="members-list">
+                            <p class="empty-message">ກຳລັງໂຫຼດ...</p>
+                        </div>
+                    </div>
+                </dialog>
+
+                <!-- ຟອມເພີ່ມສິ່ງຂອງ -->
                 <dialog id="itemDialog" class="item-dialog">
                     <form id="itemForm" class="item-form">
                         <div class="form-heading">

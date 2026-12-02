@@ -296,6 +296,10 @@ searchItem.addEventListener("input", refreshInventory);
 
 // 7. เปิดฟอร์มเพิ่มสิ่งของ
 addItemBtn.addEventListener("click", function () {
+    if (!getSelectedMemberId()) {
+        alert("ກະລຸນາເລືອກສະມາຊິກກ່ອນ");
+        return;
+    }
     editingItemId = null;
 
     itemForm.reset();
@@ -320,6 +324,10 @@ cancelItemBtn.addEventListener("click", closeForm);
 
 itemForm.addEventListener("submit", async function (event) {
     event.preventDefault();
+    if (!getSelectedMemberId()) {
+        alert("ກະລຸນາເລືອກສະມາຊິກກ່ອນ");
+        return;
+    }
 
     const name = itemName.value.trim();
     const category = itemCategory.value.trim();
@@ -466,6 +474,10 @@ itemForm.addEventListener("submit", async function (event) {
 
 // ลบสิ่งของผ่าน API
 async function deleteItem(id) {
+    if (!getSelectedMemberId()) {
+        alert("ກະລຸນາເລືອກສະມາຊິກກ່ອນ");
+        return;
+    }
     const item = items.find(function (item) {
         return item.id === id;
     });
@@ -518,6 +530,10 @@ async function deleteItem(id) {
 
 
 function editItem(id) {
+    if (!getSelectedMemberId()) {
+        alert("ກະລຸນາເລືອກສະມາຊິກກ່ອນ");
+        return;
+    }
     const item = items.find(function (item) {
         return item.id === id;
     });
@@ -1070,11 +1086,240 @@ if (type === "house") {
 });
 
 
-// แสดงข้อมูลเมื่อเปิดเว็บ
+/* =========================
+   MEMBER MANAGEMENT
+========================= */
+const memberSelect = document.getElementById("memberSelect");
+const welcomeName = document.getElementById("welcomeName");
+const manageMembersBtn = document.getElementById("manageMembersBtn");
+const membersDialog = document.getElementById("membersDialog");
+const closeMembersDialog = document.getElementById("closeMembersDialog");
+const memberForm = document.getElementById("memberForm");
+const memberNameInput = document.getElementById("memberNameInput");
+const memberFormError = document.getElementById("memberFormError");
+const saveMemberBtn = document.getElementById("saveMemberBtn");
+const cancelMemberEditBtn = document.getElementById("cancelMemberEditBtn");
+const membersList = document.getElementById("membersList");
+
+let members = [];
+let editingMemberId = null;
+
+function getSelectedMemberId() {
+    return memberSelect.value ? Number(memberSelect.value) : null;
+}
+
+function updateWelcomeName() {
+    const selected = members.find(member =>
+        Number(member.id) === getSelectedMemberId() && Number(member.isActive) === 1
+    );
+    welcomeName.textContent = selected ? selected.name : "ຍັງບໍ່ໄດ້ເລືອກ";
+}
+
+function renderMemberSelect(selectedId = null) {
+    memberSelect.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "-- ເລືອກສະມາຊິກ --";
+    memberSelect.appendChild(placeholder);
+
+    members.filter(member => Number(member.isActive) === 1).forEach(member => {
+        const option = document.createElement("option");
+        option.value = String(member.id);
+        option.textContent = member.name;
+        memberSelect.appendChild(option);
+    });
+
+    memberSelect.value = selectedId ? String(selectedId) : "";
+    updateWelcomeName();
+}
+
+async function loadMembersFromAPI() {
+    const [membersResponse, currentResponse] = await Promise.all([
+        fetch("api/members.php"),
+        fetch("api/current_member.php")
+    ]);
+    if (!membersResponse.ok || !currentResponse.ok) {
+        throw new Error("ໂຫຼດຂໍ້ມູນສະມາຊິກບໍ່ສຳເລັດ");
+    }
+    members = await membersResponse.json();
+    const currentData = await currentResponse.json();
+    const currentId = currentData.member ? Number(currentData.member.id) : null;
+    renderMemberSelect(currentId);
+}
+
+async function setCurrentMember(memberId) {
+    const response = await fetch("api/current_member.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memberId: memberId ? Number(memberId) : null })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "ເລືອກສະມາຊິກບໍ່ສຳເລັດ");
+    return result;
+}
+
+memberSelect.addEventListener("change", async function () {
+    try {
+        if (!memberSelect.value) {
+            // ລ້າງສະມາຊິກປັດຈຸບັນໃນ session
+            await fetch("api/current_member.php", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ memberId: null })
+            });
+            updateWelcomeName();
+            return;
+        }
+        const result = await setCurrentMember(memberSelect.value);
+        welcomeName.textContent = result.member.name;
+    } catch (error) {
+        alert(error.message);
+        await loadMembersFromAPI();
+    }
+});
+
+function resetMemberForm() {
+    editingMemberId = null;
+    memberForm.reset();
+    memberFormError.hidden = true;
+    memberFormError.textContent = "";
+    saveMemberBtn.textContent = "+ ເພີ່ມສະມາຊິກ";
+    cancelMemberEditBtn.hidden = true;
+}
+
+function renderMembersList() {
+    membersList.replaceChildren();
+    if (members.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty-message";
+        empty.textContent = "ຍັງບໍ່ມີສະມາຊິກ ກະລຸນາເພີ່ມຊື່ກ່ອນ";
+        membersList.appendChild(empty);
+        return;
+    }
+
+    members.forEach(member => {
+        const active = Number(member.isActive) === 1;
+        const row = document.createElement("div");
+        row.className = "member-row" + (active ? "" : " inactive");
+
+        const info = document.createElement("div");
+        info.className = "member-row-info";
+        const name = document.createElement("div");
+        name.className = "member-row-name";
+        name.textContent = member.name;
+        const status = document.createElement("div");
+        status.className = "member-row-status";
+        status.textContent = active ? "ໃຊ້ງານຢູ່" : "ປິດການໃຊ້ງານ";
+        info.append(name, status);
+
+        const actions = document.createElement("div");
+        actions.className = "member-row-actions";
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn-secondary";
+        editBtn.textContent = "ແກ້ໄຂ";
+        editBtn.addEventListener("click", () => {
+            editingMemberId = Number(member.id);
+            memberNameInput.value = member.name;
+            saveMemberBtn.textContent = "ບັນທຶກການແກ້ໄຂ";
+            cancelMemberEditBtn.hidden = false;
+            memberFormError.hidden = true;
+            memberNameInput.focus();
+        });
+        actions.appendChild(editBtn);
+
+        const statusBtn = document.createElement("button");
+        statusBtn.type = "button";
+        statusBtn.className = active ? "btn-delete" : "btn-primary";
+        statusBtn.textContent = active ? "ປິດໃຊ້ງານ" : "ເປີດໃຊ້ງານ";
+        statusBtn.addEventListener("click", async () => {
+            const actionText = active ? "ປິດການໃຊ້ງານ" : "ເປີດການໃຊ້ງານ";
+            if (!confirm(`ຕ້ອງການ${actionText}ສະມາຊິກ “${member.name}” ຫຼືບໍ່?\nປະຫວັດເກົ່າຈະຍັງຄົງຢູ່.`)) return;
+            try {
+                const response = await fetch("api/members.php", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id: Number(member.id), isActive: !active })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || "ປ່ຽນສະຖານະບໍ່ສຳເລັດ");
+                await refreshMembers();
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+        actions.appendChild(statusBtn);
+        row.append(info, actions);
+        membersList.appendChild(row);
+    });
+}
+
+async function refreshMembers() {
+    await loadMembersFromAPI();
+    renderMembersList();
+}
+
+manageMembersBtn.addEventListener("click", async () => {
+    resetMemberForm();
+    try {
+        await refreshMembers();
+        membersDialog.showModal();
+        memberNameInput.focus();
+    } catch (error) {
+        alert(error.message);
+    }
+});
+
+function closeMembersDialogAndReset() {
+    membersDialog.close();
+    resetMemberForm();
+}
+closeMembersDialog.addEventListener("click", closeMembersDialogAndReset);
+cancelMemberEditBtn.addEventListener("click", resetMemberForm);
+
+memberForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const name = memberNameInput.value.trim();
+    if (!name) return;
+
+    const isEditing = editingMemberId !== null;
+    const payload = isEditing ? { id: editingMemberId, name } : { name };
+    try {
+        const response = await fetch("api/members.php", {
+            method: isEditing ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "ບັນທຶກສະມາຊິກບໍ່ສຳເລັດ");
+
+        const previousSelection = getSelectedMemberId();
+        await refreshMembers();
+        if (!isEditing && result.member) {
+            memberSelect.value = String(result.member.id);
+            const selected = await setCurrentMember(result.member.id);
+            welcomeName.textContent = selected.member.name;
+        } else if (previousSelection) {
+            memberSelect.value = String(previousSelection);
+            updateWelcomeName();
+        }
+        resetMemberForm();
+    } catch (error) {
+        memberFormError.textContent = error.message;
+        memberFormError.hidden = false;
+    }
+});
+
+// ເລີ່ມຕົ້ນໂຫຼດຂໍ້ມູນ
 async function initApp() {
+    try {
+        await loadMembersFromAPI();
+    } catch (error) {
+        console.error(error);
+        alert("ບໍ່ສາມາດໂຫຼດລາຍຊື່ສະມາຊິກໄດ້");
+    }
     await loadLocationsFromAPI();
     await loadItemsFromAPI();
-
     renderLocations();
     refreshInventory();
 }
