@@ -512,7 +512,7 @@ itemForm.addEventListener("submit", async function (event) {
         }
 
         refreshInventory();
-        await loadActivityHistory();
+        await Promise.all([loadActivityHistory(), loadReportsFromAPI()]);
 
         itemDialog.close();
         itemForm.reset();
@@ -570,7 +570,7 @@ async function deleteItem(id) {
         });
 
         refreshInventory();
-        await loadActivityHistory();
+        await Promise.all([loadActivityHistory(), loadReportsFromAPI()]);
 
         alert(result.message);
 
@@ -736,6 +736,7 @@ async function deleteLocation(id) {
         locations = locations.filter(function (item) {
             return item.id !== id;
         });
+        await loadReportsFromAPI();
 
         renderLocations();
 
@@ -1068,6 +1069,7 @@ if (type === "house") {
 
         // รับข้อมูลตำแหน่งที่ MySQL สร้างให้
         locations.push(result.location);
+        await loadReportsFromAPI();
 
         renderLocations();
         locationDialog.close();
@@ -1126,6 +1128,7 @@ if (type === "house") {
                 parentId: parentId
             };
         });
+        await loadReportsFromAPI();
 
         renderLocations();
         locationDialog.close();
@@ -1368,6 +1371,92 @@ memberForm.addEventListener("submit", async event => {
     }
 });
 
+/* =========================
+   REPORTS & LIVE DASHBOARD
+========================= */
+const reportNumber = value => Number(value || 0).toLocaleString("lo-LA");
+
+function renderReportRows(containerId, rows, labelKey, emptyText) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.replaceChildren();
+    if (!rows || rows.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty-message";
+        empty.textContent = emptyText;
+        container.appendChild(empty);
+        return;
+    }
+    const max = Math.max(...rows.map(row => Number(row.quantity || 0)), 1);
+    rows.forEach(row => {
+        const item = document.createElement("div");
+        item.className = "report-row";
+        const top = document.createElement("div");
+        top.className = "report-row-top";
+        const label = document.createElement("span");
+        label.textContent = row[labelKey] || "ບໍ່ລະບຸ";
+        const value = document.createElement("strong");
+        value.textContent = `${reportNumber(row.quantity)} ຊິ້ນ`;
+        top.append(label, value);
+        const track = document.createElement("div");
+        track.className = "report-bar-track";
+        const bar = document.createElement("div");
+        bar.className = "report-bar";
+        bar.style.width = `${Math.max(0, Math.min(100, Number(row.quantity || 0) / max * 100))}%`;
+        track.appendChild(bar);
+        const meta = document.createElement("small");
+        meta.textContent = `${reportNumber(row.records)} ລາຍການ`;
+        item.append(top, track, meta);
+        container.appendChild(item);
+    });
+}
+
+async function loadReportsFromAPI() {
+    const refreshButton = document.getElementById("refreshReportsBtn");
+    if (refreshButton) refreshButton.disabled = true;
+    try {
+        const response = await fetch("api/reports.php", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "ໂຫຼດລາຍງານບໍ່ສຳເລັດ");
+
+        const summary = result.summary || {};
+        const setText = (id, value) => {
+            const element = document.getElementById(id);
+            if (element) element.textContent = reportNumber(value);
+        };
+        setText("dashboardTotalQuantity", summary.totalQuantity);
+        setText("dashboardAvailableQuantity", summary.availableQuantity);
+        setText("dashboardItemRecords", summary.totalRecords);
+        setText("dashboardUnknownQuantity", summary.unknownQuantity);
+        setText("reportTotalQuantity", summary.totalQuantity);
+        setText("reportTotalRecords", summary.totalRecords);
+        setText("reportAvailableQuantity", summary.availableQuantity);
+        setText("reportUnknownQuantity", summary.unknownQuantity);
+        setText("reportCategoryCount", (result.byCategory || []).length);
+        const recordsLabel = document.getElementById("reportTotalRecords");
+        if (recordsLabel) recordsLabel.textContent = `${reportNumber(summary.totalRecords)} ລາຍການ`;
+
+        renderReportRows("reportCategories", result.byCategory, "category", "ຍັງບໍ່ມີຂໍ້ມູນໝວດໝູ່");
+        renderReportRows("reportStatuses", result.byStatus, "statusLabel", "ຍັງບໍ່ມີຂໍ້ມູນສະຖານະ");
+        renderReportRows("reportLocations", result.byLocation, "location", "ຍັງບໍ່ມີຂໍ້ມູນບ່ອນຈັດເກັບ");
+        const updated = document.getElementById("reportUpdatedAt");
+        if (updated) updated.textContent = `ອັບເດດລ່າສຸດ: ${new Date().toLocaleString("lo-LA")}`;
+    } catch (error) {
+        console.error("Load reports failed:", error);
+        ["reportCategories", "reportStatuses", "reportLocations"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = error.message;
+        });
+        const updated = document.getElementById("reportUpdatedAt");
+        if (updated) updated.textContent = "ບໍ່ສາມາດໂຫຼດລາຍງານໄດ້";
+    } finally {
+        if (refreshButton) refreshButton.disabled = false;
+    }
+}
+
+const refreshReportsBtn = document.getElementById("refreshReportsBtn");
+if (refreshReportsBtn) refreshReportsBtn.addEventListener("click", loadReportsFromAPI);
+
 // =========================
 // ACTIVITY HISTORY
 // =========================
@@ -1522,7 +1611,7 @@ async function initApp() {
     await loadItemsFromAPI();
     renderLocations();
     refreshInventory();
-    await loadActivityHistory();
+    await Promise.all([loadActivityHistory(), loadReportsFromAPI()]);
 }
 
 initApp();

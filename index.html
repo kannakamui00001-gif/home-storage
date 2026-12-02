@@ -34,6 +34,11 @@
                     Dashboard
                 </a>
 
+                <a href="#reports" class="nav-link">
+                    <span class="nav-icon">▤</span>
+                    ລາຍງານ (Reports)
+                </a>
+
                 <a href="#inventory" class="nav-link">
                     <span class="nav-icon">□</span>
                     สิ่งของทั้งหมด
@@ -128,8 +133,8 @@
                             <span>สิ่งของทั้งหมด</span>
                             <span class="stat-icon blue">□</span>
                         </div>
-                        <h3>128</h3>
-                        <p>จำนวนรวมในระบบ</p>
+                        <h3 id="dashboardTotalQuantity">0</h3>
+                        <p>ຈຳນວນຊິ້ນລວມໃນລະບົບ</p>
                     </article>
 
                     <article class="stat-card">
@@ -137,17 +142,17 @@
                             <span>พร้อมใช้งาน</span>
                             <span class="stat-icon green">✓</span>
                         </div>
-                        <h3>115</h3>
-                        <p>พร้อมนำไปใช้</p>
+                        <h3 id="dashboardAvailableQuantity">0</h3>
+                        <p>ຈຳນວນທີ່ພ້ອມໃຊ້ງານ</p>
                     </article>
 
                     <article class="stat-card">
                         <div class="stat-top">
-                            <span>กำลังถูกยืม</span>
+                            <span>ຈຳນວນລາຍການ</span>
                             <span class="stat-icon orange">↗</span>
                         </div>
-                        <h3>8</h3>
-                        <p>ยังคืนไม่ครบ</p>
+                        <h3 id="dashboardItemRecords">0</h3>
+                        <p>ປະເພດລາຍການສິ່ງຂອງ</p>
                     </article>
 
                     <article class="stat-card">
@@ -155,8 +160,8 @@
                             <span>ไม่ทราบตำแหน่ง</span>
                             <span class="stat-icon purple">⌖</span>
                         </div>
-                        <h3>5</h3>
-                        <p>ต้องตรวจสอบตำแหน่ง</p>
+                        <h3 id="dashboardUnknownQuantity">0</h3>
+                        <p>ຈຳນວນທີ່ບໍ່ຮູ້ຕຳແໜ່ງ</p>
                     </article>
 
                 </div>
@@ -166,7 +171,7 @@
                     <div class="section-heading">
                         <div>
                             <h2>กิจกรรมล่าสุด</h2>
-                            <p>รายการตัวอย่างสำหรับหน้า Dashboard</p>
+                            <p>ຂໍ້ມູນກິດຈະກຳຫຼ້າສຸດຈາກ Database</p>
                         </div>
 
                         <a href="#history" class="text-link">
@@ -180,6 +185,39 @@
                 </section>
 
 
+            </section>
+
+            <section class="reports-section" id="reports">
+                <div class="reports-header">
+                    <div>
+                        <h2>ລະບົບລາຍງານ (Reports)</h2>
+                        <p>ສະຫຼຸບຈຳນວນສິ່ງຂອງຈາກຂໍ້ມູນໃນ Database</p>
+                    </div>
+                    <button type="button" class="btn-secondary" id="refreshReportsBtn">↻ ໂຫຼດລາຍງານໃໝ່</button>
+                </div>
+
+                <div class="report-summary-grid">
+                    <article class="report-summary-card"><span>ຈຳນວນສິ່ງຂອງທັງໝົດ</span><strong id="reportTotalQuantity">0</strong><small id="reportTotalRecords">0 ລາຍການ</small></article>
+                    <article class="report-summary-card"><span>ພ້ອມໃຊ້ງານ</span><strong id="reportAvailableQuantity">0</strong><small>ຈຳນວນຊິ້ນ</small></article>
+                    <article class="report-summary-card"><span>ບໍ່ຮູ້ຕຳແໜ່ງ</span><strong id="reportUnknownQuantity">0</strong><small>ຈຳນວນຊິ້ນ</small></article>
+                    <article class="report-summary-card"><span>ໝວດໝູ່ທັງໝົດ</span><strong id="reportCategoryCount">0</strong><small>ໝວດໝູ່</small></article>
+                </div>
+
+                <div class="reports-grid">
+                    <section class="report-card">
+                        <h3>ສະຫຼຸບຕາມໝວດໝູ່</h3>
+                        <div id="reportCategories" class="report-list"><p class="empty-message">ກຳລັງໂຫຼດ...</p></div>
+                    </section>
+                    <section class="report-card">
+                        <h3>ສະຫຼຸບຕາມສະຖານະ</h3>
+                        <div id="reportStatuses" class="report-list"><p class="empty-message">ກຳລັງໂຫຼດ...</p></div>
+                    </section>
+                    <section class="report-card report-card-wide">
+                        <h3>ສະຫຼຸບຕາມບ່ອນຈັດເກັບ</h3>
+                        <div id="reportLocations" class="report-list"><p class="empty-message">ກຳລັງໂຫຼດ...</p></div>
+                    </section>
+                </div>
+                <p class="report-updated" id="reportUpdatedAt">ຍັງບໍ່ໄດ້ໂຫຼດລາຍງານ</p>
             </section>
 
             <!-- ส่วนอื่น ๆ สำหรับพัฒนาต่อ -->
