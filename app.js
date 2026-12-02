@@ -457,6 +457,7 @@ itemForm.addEventListener("submit", async function (event) {
         }
 
         refreshInventory();
+        await loadActivityHistory();
 
         itemDialog.close();
         itemForm.reset();
@@ -514,6 +515,7 @@ async function deleteItem(id) {
         });
 
         refreshInventory();
+        await loadActivityHistory();
 
         alert(result.message);
 
@@ -1257,6 +1259,7 @@ function renderMembersList() {
 async function refreshMembers() {
     await loadMembersFromAPI();
     renderMembersList();
+    renderHistoryMembers();
 }
 
 manageMembersBtn.addEventListener("click", async () => {
@@ -1310,10 +1313,152 @@ memberForm.addEventListener("submit", async event => {
     }
 });
 
+// =========================
+// ACTIVITY HISTORY
+// =========================
+const historyTableBody = document.getElementById("historyTableBody");
+const historySearch = document.getElementById("historySearch");
+const historyAction = document.getElementById("historyAction");
+const historyMember = document.getElementById("historyMember");
+const historyCount = document.getElementById("historyCount");
+const recentActivityList = document.getElementById("recentActivityList");
+const refreshHistoryBtn = document.getElementById("refreshHistoryBtn");
+let historySearchTimer = null;
+
+function formatHistoryDate(value) {
+    if (!value) return "—";
+    const date = new Date(String(value).replace(" ", "T"));
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleString("lo-LA", {
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit"
+    });
+}
+
+function getHistoryActionLabel(action) {
+    return ({ create: "ເພີ່ມສິ່ງຂອງ", update: "ແກ້ໄຂສິ່ງຂອງ", delete: "ລຶບສິ່ງຂອງ" })[action] || action || "ອື່ນໆ";
+}
+
+function renderHistoryMembers() {
+    if (!historyMember) return;
+    const selected = historyMember.value;
+    historyMember.replaceChildren();
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = "ສະມາຊິກທັງໝົດ";
+    historyMember.appendChild(all);
+    members.forEach(member => {
+        const option = document.createElement("option");
+        option.value = String(member.id);
+        option.textContent = member.name + (Number(member.isActive) === 1 ? "" : " (ປິດໃຊ້ງານ)");
+        historyMember.appendChild(option);
+    });
+    historyMember.value = selected;
+}
+
+function renderRecentActivities(rows) {
+    if (!recentActivityList) return;
+    recentActivityList.replaceChildren();
+    if (!rows.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty-message";
+        empty.textContent = "ຍັງບໍ່ມີກິດຈະກຳ";
+        recentActivityList.appendChild(empty);
+        return;
+    }
+    rows.slice(0, 5).forEach(activity => {
+        const row = document.createElement("article");
+        row.className = "activity-item";
+        const icon = document.createElement("div");
+        icon.className = "activity-icon " + (activity.action === "create" ? "green" : activity.action === "delete" ? "orange" : "purple");
+        icon.textContent = activity.action === "create" ? "+" : activity.action === "delete" ? "×" : "✎";
+        const details = document.createElement("div");
+        details.className = "activity-details";
+        const title = document.createElement("h3");
+        title.textContent = activity.description || getHistoryActionLabel(activity.action);
+        const meta = document.createElement("p");
+        meta.textContent = `${activity.memberName} · ${formatHistoryDate(activity.createdAt)}`;
+        details.append(title, meta);
+        row.append(icon, details);
+        recentActivityList.appendChild(row);
+    });
+}
+
+function renderHistoryTable(rows) {
+    historyTableBody.replaceChildren();
+    if (!rows.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.className = "history-empty";
+        td.textContent = "ບໍ່ພົບປະຫວັດກິດຈະກຳ";
+        tr.appendChild(td);
+        historyTableBody.appendChild(tr);
+        historyCount.textContent = "ພົບ 0 ລາຍການ";
+        return;
+    }
+
+    rows.forEach(activity => {
+        const tr = document.createElement("tr");
+        const date = document.createElement("td");
+        date.textContent = formatHistoryDate(activity.createdAt);
+        const member = document.createElement("td");
+        member.textContent = activity.memberName || "ບໍ່ລະບຸສະມາຊິກ";
+        const actionCell = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = "history-action " + (activity.action || "");
+        badge.textContent = getHistoryActionLabel(activity.action);
+        actionCell.appendChild(badge);
+        const description = document.createElement("td");
+        description.textContent = activity.description || activity.itemName || "—";
+        tr.append(date, member, actionCell, description);
+        historyTableBody.appendChild(tr);
+    });
+    historyCount.textContent = `ສະແດງ ${rows.length} ລາຍການຫຼ້າສຸດ`;
+}
+
+async function loadActivityHistory() {
+    if (!historyTableBody) return;
+    const params = new URLSearchParams({ limit: "200" });
+    if (historySearch.value.trim()) params.set("q", historySearch.value.trim());
+    if (historyAction.value) params.set("action", historyAction.value);
+    if (historyMember.value) params.set("memberId", historyMember.value);
+
+    try {
+        const response = await fetch(`api/history.php?${params.toString()}`);
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "ໂຫຼດປະຫວັດບໍ່ສຳເລັດ");
+        renderHistoryTable(result.activities || []);
+        if (!historySearch.value && !historyAction.value && !historyMember.value) {
+            renderRecentActivities(result.activities || []);
+        }
+    } catch (error) {
+        console.error("Load activity history failed:", error);
+        historyTableBody.replaceChildren();
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.className = "history-empty";
+        td.textContent = error.message;
+        tr.appendChild(td);
+        historyTableBody.appendChild(tr);
+        if (recentActivityList) recentActivityList.textContent = error.message;
+    }
+}
+
+if (historySearch) historySearch.addEventListener("input", () => {
+    clearTimeout(historySearchTimer);
+    historySearchTimer = setTimeout(loadActivityHistory, 250);
+});
+if (historyAction) historyAction.addEventListener("change", loadActivityHistory);
+if (historyMember) historyMember.addEventListener("change", loadActivityHistory);
+if (refreshHistoryBtn) refreshHistoryBtn.addEventListener("click", loadActivityHistory);
+
 // ເລີ່ມຕົ້ນໂຫຼດຂໍ້ມູນ
 async function initApp() {
     try {
         await loadMembersFromAPI();
+        renderHistoryMembers();
     } catch (error) {
         console.error(error);
         alert("ບໍ່ສາມາດໂຫຼດລາຍຊື່ສະມາຊິກໄດ້");
@@ -1322,6 +1467,7 @@ async function initApp() {
     await loadItemsFromAPI();
     renderLocations();
     refreshInventory();
+    await loadActivityHistory();
 }
 
 initApp();

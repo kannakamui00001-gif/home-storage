@@ -22,7 +22,7 @@ function readJsonBody(): array
     return $data;
 }
 
-function validMemberId( mixed $value): int
+function validMemberId($value): int
 {
     $id = filter_var($value, FILTER_VALIDATE_INT);
     if (!$id || $id < 1) {

@@ -174,42 +174,12 @@
                         </a>
                     </div>
 
-                    <div class="activity-list">
-
-                        <article class="activity-item">
-                            <div class="activity-icon green">✓</div>
-                            <div class="activity-details">
-                                <h3>คืนค้อนแล้ว</h3>
-                                <p>สมาชิก B · อุปกรณ์ช่าง</p>
-                            </div>
-                            <span class="activity-time">10:30</span>
-                        </article>
-
-                        <article class="activity-item">
-                            <div class="activity-icon orange">↗</div>
-                            <div class="activity-details">
-                                <h3>นำสว่านออกไปใช้</h3>
-                                <p>สมาชิก A · อุปกรณ์ช่าง</p>
-                            </div>
-                            <span class="activity-time">09:15</span>
-                        </article>
-
-                        <article class="activity-item">
-                            <div class="activity-icon purple">⌖</div>
-                            <div class="activity-details">
-                                <h3>พบสิ่งของที่ไม่ทราบตำแหน่ง</h3>
-                                <p>สมาชิก C · กล่องเก็บของ</p>
-                            </div>
-                            <span class="activity-time">เมื่อวาน</span>
-                        </article>
-
+                    <div class="activity-list" id="recentActivityList">
+                        <p class="empty-message">ກຳລັງໂຫຼດກິດຈະກຳ...</p>
                     </div>
                 </section>
 
-                <p class="demo-notice">
-                    หมายเหตุ: ข้อมูลในหน้านี้เป็นข้อมูลตัวอย่าง
-                    ยังไม่ได้บันทึกหรือเชื่อมต่อฐานข้อมูลจริง
-                </p>
+
             </section>
 
             <!-- ส่วนอื่น ๆ สำหรับพัฒนาต่อ -->
@@ -469,8 +439,6 @@
                 </form>
             </dialog>
 
-            </section>
-
 
             <section class="placeholder-section" id="borrowed">
                 <h2>รายการยืม</h2>
@@ -482,9 +450,33 @@
                 <p>ส่วนนี้จะใช้แสดงสิ่งของที่ต้องตรวจสอบและรายการที่ยังไม่คืน</p>
             </section>
 
-            <section class="placeholder-section" id="history">
-                <h2>ประวัติกิจกรรม</h2>
-                <p>ส่วนนี้จะใช้แสดงประวัติการเพิ่ม แก้ไข ยืม และคืนสิ่งของ</p>
+            <section class="history-section" id="history">
+                <div class="history-header">
+                    <div>
+                        <h2>ประวัติกิจกรรม</h2>
+                        <p>ກວດເບິ່ງປະຫວັດການເພີ່ມ, ແກ້ໄຂ ແລະ ລຶບສິ່ງຂອງ</p>
+                    </div>
+                    <button type="button" class="btn-secondary" id="refreshHistoryBtn">↻ ໂຫຼດໃໝ່</button>
+                </div>
+                <div class="history-filters">
+                    <input type="search" id="historySearch" placeholder="ຄົ້ນຫາລາຍລະອຽດ, ຊື່ສະມາຊິກ..." aria-label="ຄົ້ນຫາປະຫວັດ">
+                    <select id="historyAction" aria-label="ກັ່ນຕອງປະເພດກິດຈະກຳ">
+                        <option value="">ທຸກກິດຈະກຳ</option>
+                        <option value="create">ເພີ່ມສິ່ງຂອງ</option>
+                        <option value="update">ແກ້ໄຂສິ່ງຂອງ</option>
+                        <option value="delete">ລຶບສິ່ງຂອງ</option>
+                    </select>
+                    <select id="historyMember" aria-label="ກັ່ນຕອງສະມາຊິກ">
+                        <option value="">ສະມາຊິກທັງໝົດ</option>
+                    </select>
+                </div>
+                <div class="history-table-wrap">
+                    <table class="history-table">
+                        <thead><tr><th>ວັນທີ / ເວລາ</th><th>ສະມາຊິກ</th><th>ກິດຈະກຳ</th><th>ລາຍລະອຽດ</th></tr></thead>
+                        <tbody id="historyTableBody"><tr><td colspan="4" class="history-empty">ກຳລັງໂຫຼດ...</td></tr></tbody>
+                    </table>
+                </div>
+                <p class="history-count" id="historyCount"></p>
             </section>
 
         </main>
