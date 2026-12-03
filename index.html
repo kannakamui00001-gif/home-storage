@@ -56,7 +56,7 @@
 
                 <a href="#notifications" class="nav-link">
                     <span class="nav-icon">♧</span>
-                    การแจ้งเตือน
+                    ການແຈ້ງເຕືອນ <span class="notification-nav-count" id="notificationNavCount">0</span>
                 </a>
 
                 <a href="#backup" class="nav-link">
@@ -153,11 +153,11 @@
 
                     <article class="stat-card">
                         <div class="stat-top">
-                            <span>ຈຳນວນລາຍການ</span>
+                            <span>ກຳລັງນຳໃຊ້</span>
                             <span class="stat-icon orange">↗</span>
                         </div>
-                        <h3 id="dashboardItemRecords">0</h3>
-                        <p>ປະເພດລາຍການສິ່ງຂອງ</p>
+                        <h3 id="dashboardBorrowedRecords">0</h3>
+                        <p>ລາຍການທີ່ຍັງບໍ່ຄືນ</p>
                     </article>
 
                     <article class="stat-card">
@@ -274,8 +274,9 @@
                         <label><span>สถานะ</span>
                             <select id="filterItemStatus">
                                 <option value="">ทุกสถานะ</option>
-                                <option value="available">พร้อมใช้งาน</option>
-                                <option value="unknown">ไม่ทราบตำแหน่ง</option>
+                                <option value="available">ພ້ອມໃຊ້ງານ</option>
+                                <option value="borrowed">ກຳລັງໃຊ້ງານ</option>
+                                <option value="unknown">ບໍ່ຮູ້ຕຳແໜ່ງ</option>
                             </select>
                         </label>
                         <label><span>ตำแหน่งจัดเก็บ</span>
@@ -378,8 +379,9 @@
                         <div class="form-group">
                             <label for="itemStatus">สถานะตำแหน่ง</label>
                             <select id="itemStatus">
-                                <option value="available">พร้อมใช้งาน</option>
-                                <option value="unknown">ไม่ทราบตำแหน่ง</option>
+                                <option value="available">ພ້ອມໃຊ້ງານ</option>
+                                <option value="borrowed">ກຳລັງໃຊ້ງານ</option>
+                                <option value="unknown">ບໍ່ຮູ້ຕຳແໜ່ງ</option>
                             </select>
                         </div>
                         
@@ -502,14 +504,14 @@
             </section>
 
 
-            <section class="placeholder-section" id="borrowed">
-                <h2>รายการยืม</h2>
-                <p>เราจะเพิ่มระบบนำของออกไปใช้และคืนของในขั้นต่อไป</p>
+            <section class="borrowed-section" id="borrowed">
+                <div class="borrowed-header"><div><h2>ລາຍການກຳລັງນຳໃຊ້</h2><p>ລາຍການທີ່ຍັງບໍ່ໄດ້ເອົາມາຄືນ</p></div><button type="button" class="btn-secondary" id="refreshBorrowedBtn">↻ ໂຫຼດໃໝ່</button></div>
+                <div class="borrowed-list" id="borrowedList"><p class="empty-message">ກຳລັງໂຫຼດ...</p></div>
             </section>
 
-            <section class="placeholder-section" id="notifications">
-                <h2>การแจ้งเตือน</h2>
-                <p>ส่วนนี้จะใช้แสดงสิ่งของที่ต้องตรวจสอบและรายการที่ยังไม่คืน</p>
+            <section class="notifications-section" id="notifications">
+                <div class="borrowed-header"><div><h2>🔔 ການແຈ້ງເຕືອນ</h2><p>ລາຍການທີ່ນຳໄປໃຊ້ຄົບ 24 ຊົ່ວໂມງ ຫຼື ເກີນກຳນົດ</p></div><span class="notification-count" id="notificationCount">0</span></div>
+                <div class="notification-list" id="notificationList"><p class="empty-message">ກຳລັງກວດສອບ...</p></div>
             </section>
 
             <section class="backup-section" id="backup">
@@ -555,6 +557,8 @@
                         <option value="create">ເພີ່ມສິ່ງຂອງ</option>
                         <option value="update">ແກ້ໄຂສິ່ງຂອງ</option>
                         <option value="delete">ລຶບສິ່ງຂອງ</option>
+                        <option value="borrow">ເອົາໄປໃຊ້ງານ</option>
+                        <option value="return">ເອົາມາຄືນ</option>
                     </select>
                     <select id="historyMember" aria-label="ກັ່ນຕອງສະມາຊິກ">
                         <option value="">ສະມາຊິກທັງໝົດ</option>

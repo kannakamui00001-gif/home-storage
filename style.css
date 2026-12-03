@@ -1238,3 +1238,58 @@ select {
 .backup-message.success { color:#21834b; }
 .backup-message.error { color:#c0392b; }
 @media (max-width:700px) { .backup-grid { grid-template-columns:1fr; } .backup-card p { min-height:0; } }
+
+
+/* Borrow & Return */
+.borrowed-section, .notifications-section {
+    margin-top: 24px;
+    padding: 24px;
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 14px;
+    background: #fff;
+    scroll-margin-top: 20px;
+}
+.borrowed-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+.borrowed-header h2 { margin: 0 0 5px; }
+.borrowed-header p { margin: 0; color: var(--text-muted); }
+.borrowed-list, .notification-list { display: grid; gap: 12px; }
+.borrow-record-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+}
+.borrow-record-card.overdue { border-color: #f5c2c7; background: #fffafa; }
+.borrow-record-main h3 { margin: 0 0 6px; font-size: 15px; }
+.borrow-record-main p { margin: 0 0 5px; color: #64748b; font-size: 13px; }
+.borrow-record-main small { color: #64748b; }
+.borrow-record-action { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.notification-status { color: #a16207; background: #fef3c7; padding: 5px 9px; border-radius: 20px; font-size: 12px; white-space: nowrap; }
+.notification-status.overdue { color: #b91c1c; background: #fee2e2; }
+.notification-count { display: inline-flex; min-width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 20px; background: #fee2e2; color: #b91c1c; font-weight: 700; padding: 0 9px; }
+.status-borrowed { color: #9a3412; background: #ffedd5; }
+.btn-borrow, .btn-return { border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
+.btn-borrow { color: #1d4ed8; background: #dbeafe; }
+.btn-return { color: #166534; background: #dcfce7; }
+.btn-borrow:hover { background: #bfdbfe; }
+.btn-return:hover { background: #bbf7d0; }
+.history-action.borrow { color: #1d4ed8; background: #dbeafe; }
+.history-action.return { color: #166534; background: #dcfce7; }
+@media (max-width: 650px) {
+    .borrowed-section, .notifications-section { padding: 16px 12px; }
+    .borrow-record-card { align-items: flex-start; flex-direction: column; }
+    .borrow-record-action { width: 100%; justify-content: space-between; }
+    .borrowed-header { align-items: flex-start; }
+}
+
+.notification-nav-count { display: inline-flex; min-width: 20px; height: 20px; align-items: center; justify-content: center; padding: 0 6px; border-radius: 20px; margin-left: auto; background: #fee2e2; color: #b91c1c; font-size: 11px; font-weight: 700; }

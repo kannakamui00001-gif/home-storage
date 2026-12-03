@@ -377,6 +377,17 @@ try {
             sendJson(["error" => "ไม่พบสิ่งของที่ต้องการแก้ไข"], 404);
         }
 
+        $activeLoanCheck = $pdo->prepare("SELECT id FROM borrow_records WHERE item_id = :id AND returned_at IS NULL LIMIT 1");
+        try {
+            $activeLoanCheck->execute(["id" => $itemId]);
+            if ($activeLoanCheck->fetch(PDO::FETCH_ASSOC)) {
+                $pdo->rollBack();
+                sendJson(["error" => "ສິ່ງຂອງກຳລັງຖືກນຳໃຊ້ ບໍ່ສາມາດແກ້ໄຂໄດ້ຈົນກວ່າຈະຄືນ"], 409);
+            }
+        } catch (PDOException $e) {
+            if ($e->getCode() !== "42S02") throw $e;
+        }
+
         checkLocations($pdo, $data["storageLocations"]);
 
         $statement = $pdo->prepare(
@@ -440,6 +451,17 @@ try {
         if (!$item) {
             $pdo->rollBack();
             sendJson(["error" => "ไม่พบสิ่งของที่ต้องการลบ"], 404);
+        }
+
+        $activeLoanCheck = $pdo->prepare("SELECT id FROM borrow_records WHERE item_id = :id AND returned_at IS NULL LIMIT 1");
+        try {
+            $activeLoanCheck->execute(["id" => $itemId]);
+            if ($activeLoanCheck->fetch(PDO::FETCH_ASSOC)) {
+                $pdo->rollBack();
+                sendJson(["error" => "ສິ່ງຂອງກຳລັງຖືກນຳໃຊ້ ບໍ່ສາມາດລຶບໄດ້ຈົນກວ່າຈະຄືນ"], 409);
+            }
+        } catch (PDOException $e) {
+            if ($e->getCode() !== "42S02") throw $e;
         }
 
         addActivityLog(

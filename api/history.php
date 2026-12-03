@@ -30,7 +30,7 @@ try {
     $where = [];
     $params = [];
 
-    if ($action !== "" && in_array($action, ["create", "update", "delete"], true)) {
+    if ($action !== "" && in_array($action, ["create", "update", "delete", "borrow", "return"], true)) {
         $where[] = "al.action = :action";
         $params["action"] = $action;
     }

@@ -79,3 +79,20 @@ BACKUP & RESTORE UPDATE
 - No database migration is required. Keep your existing api/db.php and api/locations.php.
 - PHP upload_max_filesize and post_max_size should allow at least 25M if your backup is large.
 - Use only on a trusted local environment; do not expose this backup/restore endpoint publicly without authentication and access controls.
+
+
+Borrow & Return feature (added):
+- A new api/borrow.php endpoint creates the borrow_records table automatically on first use.
+- The currently selected active member is recorded as the borrower or returner; a member must be selected before either action.
+- An item with an active borrow cannot be borrowed again, edited, or deleted until returned.
+- The Borrowed section lists active items. The Notifications section flags records at or beyond 24 hours while the web page is open.
+- The page refreshes the overdue calculation every minute while open; no background/email/push notification is configured.
+- Borrow and return events are written to activity_logs and appear in History.
+- The backup system includes borrow_records automatically after the table has been created.
+
+BORROW & RETURN POLISH (DEC 2026)
+- The inventory status filter now includes "ກຳລັງໃຊ້ງານ".
+- Available-item totals exclude items that have an active borrow record.
+- While the web app remains open, borrow records are refreshed from the database every 60 seconds; the 24-hour overdue list and navigation count update automatically.
+- The 24-hour reminder is shown inside this web app only. It does not send browser push, email, or alerts while the web app is closed.
+- Keep your existing api/db.php so your local database connection settings are preserved.

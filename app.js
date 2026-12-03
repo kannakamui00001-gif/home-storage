@@ -5,6 +5,8 @@
 
 // 1. โหลดข้อมูลสิ่งของจาก API
 let items = [];
+let borrowRecords = [];
+let activeBorrowByItem = new Map();
 
 async function loadItemsFromAPI() {
     try {
@@ -142,13 +144,9 @@ function renderItems(data) {
     data.forEach(function (item) {
         const row = document.createElement("tr");
 
-        const statusText = item.status === "available"
-            ? "พร้อมใช้งาน"
-            : "ไม่ทราบตำแหน่ง";
-
-        const statusClass = item.status === "available"
-            ? "status-available"
-            : "status-unknown";
+        const activeBorrow = activeBorrowByItem.get(String(item.id));
+        const statusText = activeBorrow ? "ກຳລັງໃຊ້ງານ" : (item.status === "available" ? "ພ້ອມໃຊ້ງານ" : "ບໍ່ຮູ້ຕຳແໜ່ງ");
+        const statusClass = activeBorrow ? "status-borrowed" : (item.status === "available" ? "status-available" : "status-unknown");
 
         // ข้อมูลพื้นฐานของสิ่งของ
         [item.id, item.name, item.category, item.quantity]
@@ -255,7 +253,22 @@ function renderItems(data) {
             deleteItem(item.id);
         });
 
-        actions.append(editBtn, deleteBtn);
+        if (activeBorrow) {
+            const returnBtn = document.createElement("button");
+            returnBtn.type = "button";
+            returnBtn.className = "btn-return";
+            returnBtn.textContent = "ເອົາມາຄືນ";
+            returnBtn.addEventListener("click", () => handleBorrowAction(item.id, "return"));
+            actions.appendChild(returnBtn);
+        } else if (item.status === "available") {
+            const borrowBtn = document.createElement("button");
+            borrowBtn.type = "button";
+            borrowBtn.className = "btn-borrow";
+            borrowBtn.textContent = "ເອົາໄປໃຊ້ງານ";
+            borrowBtn.addEventListener("click", () => handleBorrowAction(item.id, "borrow"));
+            actions.appendChild(borrowBtn);
+        }
+        if (!activeBorrow) actions.append(editBtn, deleteBtn);
         actionsTd.appendChild(actions);
         row.appendChild(actionsTd);
 
@@ -271,8 +284,12 @@ function updateInventorySummary() {
     totalItems.textContent = items.length;
 
     availableItems.textContent = items.filter(
-        item => item.status === "available"
+        item => item.status === "available" && !activeBorrowByItem.has(String(item.id))
     ).length;
+    const dashboardBorrowed = document.getElementById("dashboardBorrowedRecords");
+    if (dashboardBorrowed) {
+        dashboardBorrowed.textContent = String(activeBorrowByItem.size);
+    }
 
     unknownItems.textContent = items.filter(
         item => item.status === "unknown"
@@ -311,12 +328,16 @@ function refreshInventory() {
             const location = locations.find(loc => String(loc.id) === String(entry.locationId));
             return location ? getLocationPath(location) : "ไม่พบตำแหน่งจัดเก็บ";
         }).join(" ");
-        const searchableText = [item.id, item.name, item.category,
-            item.status === "available" ? "พร้อมใช้งาน" : "ไม่ทราบตำแหน่ง", locationText]
+        const isBorrowed = activeBorrowByItem.has(String(item.id));
+        const effectiveStatus = isBorrowed ? "borrowed" : item.status;
+        const statusLabel = isBorrowed
+            ? "ກຳລັງໃຊ້ງານ"
+            : (item.status === "available" ? "ພ້ອມໃຊ້ງານ" : "ບໍ່ຮູ້ຕຳແໜ່ງ");
+        const searchableText = [item.id, item.name, item.category, statusLabel, locationText]
             .join(" ").toLocaleLowerCase();
         const matchesKeyword = !keyword || searchableText.includes(keyword);
         const matchesCategory = !selectedCategory || item.category === selectedCategory;
-        const matchesStatus = !selectedStatus || item.status === selectedStatus;
+        const matchesStatus = !selectedStatus || effectiveStatus === selectedStatus;
         const matchesLocation = !selectedLocation || storageLocations.some(
             entry => String(entry.locationId) === String(selectedLocation)
         );
@@ -1426,7 +1447,6 @@ async function loadReportsFromAPI() {
         };
         setText("dashboardTotalQuantity", summary.totalQuantity);
         setText("dashboardAvailableQuantity", summary.availableQuantity);
-        setText("dashboardItemRecords", summary.totalRecords);
         setText("dashboardUnknownQuantity", summary.unknownQuantity);
         setText("reportTotalQuantity", summary.totalQuantity);
         setText("reportTotalRecords", summary.totalRecords);
@@ -1458,6 +1478,125 @@ const refreshReportsBtn = document.getElementById("refreshReportsBtn");
 if (refreshReportsBtn) refreshReportsBtn.addEventListener("click", loadReportsFromAPI);
 
 // =========================
+// BORROW & RETURN + WEB NOTIFICATIONS
+// =========================
+const borrowedList = document.getElementById("borrowedList");
+const notificationList = document.getElementById("notificationList");
+const notificationCount = document.getElementById("notificationCount");
+const notificationNavCount = document.getElementById("notificationNavCount");
+const refreshBorrowedBtn = document.getElementById("refreshBorrowedBtn");
+
+function parseLocalDate(value) {
+    if (!value) return null;
+    const date = new Date(String(value).replace(" ", "T"));
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function getBorrowAge(record) {
+    const borrowedAt = parseLocalDate(record.borrowedAt);
+    if (!borrowedAt) return { hours: 0, due: false, label: "—" };
+    const milliseconds = Math.max(0, Date.now() - borrowedAt.getTime());
+    const hours = Math.floor(milliseconds / 3600000);
+    const days = Math.floor(hours / 24);
+    const remainingHours = hours % 24;
+    return {
+        hours,
+        due: milliseconds >= 24 * 3600000,
+        label: days > 0 ? `${days} ວັນ ${remainingHours} ຊົ່ວໂມງ` : `${hours} ຊົ່ວໂມງ`
+    };
+}
+
+function createBorrowRecordCard(record, overdue = false) {
+    const card = document.createElement("article");
+    card.className = overdue ? "borrow-record-card overdue" : "borrow-record-card";
+    const main = document.createElement("div");
+    main.className = "borrow-record-main";
+    const title = document.createElement("h3");
+    title.textContent = record.itemName || `ລາຍການ ${record.itemId}`;
+    const meta = document.createElement("p");
+    meta.textContent = `ຜູ້ນຳໃຊ້: ${record.borrowerName} · ເລີ່ມ: ${formatHistoryDate(record.borrowedAt)}`;
+    const age = document.createElement("small");
+    const ageInfo = getBorrowAge(record);
+    age.textContent = overdue ? `ຄ້າງຄືນ ${ageInfo.label}` : `ນຳໃຊ້ມາແລ້ວ ${ageInfo.label}`;
+    main.append(title, meta, age);
+    const action = document.createElement("div");
+    action.className = "borrow-record-action";
+    const badge = document.createElement("span");
+    badge.className = overdue ? "notification-status overdue" : "notification-status";
+    badge.textContent = overdue ? "ຄົບກຳນົດ 24 ຊມ." : "ກຳລັງໃຊ້ງານ";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn-return";
+    button.textContent = "ເອົາມາຄືນ";
+    button.addEventListener("click", () => handleBorrowAction(record.itemId, "return"));
+    action.append(badge, button);
+    card.append(main, action);
+    return card;
+}
+
+function renderBorrowViews() {
+    const active = borrowRecords.filter(record => !record.returnedAt);
+    const overdue = active.filter(record => getBorrowAge(record).due);
+    if (borrowedList) {
+        borrowedList.replaceChildren();
+        if (!active.length) {
+            const empty = document.createElement("p"); empty.className = "empty-message"; empty.textContent = "ບໍ່ມີລາຍການກຳລັງນຳໃຊ້"; borrowedList.appendChild(empty);
+        } else active.forEach(record => borrowedList.appendChild(createBorrowRecordCard(record, getBorrowAge(record).due)));
+    }
+    if (notificationList) {
+        notificationList.replaceChildren();
+        if (!overdue.length) {
+            const empty = document.createElement("p"); empty.className = "empty-message"; empty.textContent = "ຍັງບໍ່ມີລາຍການຄົບກຳນົດຄືນ 🎉"; notificationList.appendChild(empty);
+        } else overdue.forEach(record => notificationList.appendChild(createBorrowRecordCard(record, true)));
+    }
+    if (notificationCount) notificationCount.textContent = String(overdue.length);
+    if (notificationNavCount) notificationNavCount.textContent = String(overdue.length);
+    const dashboardBorrowed = document.getElementById("dashboardBorrowedRecords");
+    if (dashboardBorrowed) dashboardBorrowed.textContent = String(active.length);
+}
+
+async function loadBorrowRecords() {
+    const response = await fetch("api/borrow.php", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "ໂຫຼດລາຍການນຳໃຊ້ບໍ່ສຳເລັດ");
+    borrowRecords = result.records || [];
+    activeBorrowByItem = new Map(borrowRecords.filter(record => !record.returnedAt).map(record => [String(record.itemId), record]));
+    renderBorrowViews();
+    if (typeof refreshInventory === "function") refreshInventory();
+}
+
+async function handleBorrowAction(itemId, action) {
+    if (!getSelectedMemberId()) {
+        alert("ກະລຸນາເລືອກສະມາຊິກທີ່ກຳລັງໃຊ້ງານກ່ອນ");
+        memberSelect.focus();
+        return;
+    }
+    const item = items.find(entry => String(entry.id) === String(itemId));
+    const verb = action === "borrow" ? "ເອົາໄປໃຊ້ງານ" : "ເອົາມາຄືນ";
+    if (!confirm(`ຢືນຢັນ${verb} “${item ? item.name : itemId}” ຫຼືບໍ?`)) return;
+    try {
+        const response = await fetch("api/borrow.php", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ itemId, action })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "ບັນທຶກບໍ່ສຳເລັດ");
+        await loadBorrowRecords();
+        await loadActivityHistory();
+        alert(result.message || "ບັນທຶກສຳເລັດ");
+    } catch (error) { alert(error.message); }
+}
+
+if (refreshBorrowedBtn) refreshBorrowedBtn.addEventListener("click", async () => {
+    try { await loadBorrowRecords(); } catch (error) { alert(error.message); }
+});
+
+// ກວດລາຍການຢືມ-ຄືນຈາກ Database ແລະ ຄຳນວນຄົບ 24 ຊົ່ວໂມງທຸກນາທີ ໃນຂະນະທີ່ເປີດໜ້າ Web ຢູ່
+setInterval(() => {
+    loadBorrowRecords().catch(error => console.error("Refresh borrow records failed:", error));
+}, 60000);
+
+// =========================
 // ACTIVITY HISTORY
 // =========================
 const historyTableBody = document.getElementById("historyTableBody");
@@ -1480,7 +1619,7 @@ function formatHistoryDate(value) {
 }
 
 function getHistoryActionLabel(action) {
-    return ({ create: "ເພີ່ມສິ່ງຂອງ", update: "ແກ້ໄຂສິ່ງຂອງ", delete: "ລຶບສິ່ງຂອງ" })[action] || action || "ອື່ນໆ";
+    return ({ create: "ເພີ່ມສິ່ງຂອງ", update: "ແກ້ໄຂສິ່ງຂອງ", delete: "ລຶບສິ່ງຂອງ", borrow: "ເອົາໄປໃຊ້ງານ", return: "ເອົາມາຄືນ" })[action] || action || "ອື່ນໆ";
 }
 
 function renderHistoryMembers() {
@@ -1610,6 +1749,7 @@ async function initApp() {
     await loadLocationsFromAPI();
     await loadItemsFromAPI();
     renderLocations();
+    try { await loadBorrowRecords(); } catch (error) { console.error("Load borrow records failed:", error); }
     refreshInventory();
     await Promise.all([loadActivityHistory(), loadReportsFromAPI()]);
 }
@@ -1655,6 +1795,7 @@ if (restoreForm) {
             await loadLocationsFromAPI();
             await loadItemsFromAPI();
             renderLocations();
+            try { await loadBorrowRecords(); } catch (error) { console.error(error); }
             refreshInventory();
             await Promise.all([loadActivityHistory(), loadReportsFromAPI()]);
             alert("ກູ້ຄືນຂໍ້ມູນສຳເລັດແລ້ວ. ໜ້າເວັບຈະໂຫຼດໃໝ່.");
