@@ -13,7 +13,34 @@
     <link rel="stylesheet" href="style.css">
 </head>
 
-<body>
+<body class="auth-checking">
+
+    <!-- ໜ້າເຂົ້າສູ່ລະບົບ: ສະແດງຈົນກວ່າຈະ login ສຳເລັດ -->
+    <main class="login-screen" id="loginScreen">
+        <form class="login-card" id="loginForm" novalidate>
+            <h1>Home Storage</h1>
+            <p class="login-subtitle" id="loginSubtitle">ເລືອກຊື່ຂອງເຈົ້າ ແລ້ວປ້ອນ PIN</p>
+
+            <div class="form-group">
+                <label for="loginMember">ຊື່ສະມາຊິກ</label>
+                <select id="loginMember" required></select>
+            </div>
+
+            <div class="form-group">
+                <label for="loginPin" id="loginPinLabel">PIN</label>
+                <input type="password" id="loginPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" placeholder="ຕົວເລກ 4-6 ຫຼັກ">
+            </div>
+
+            <div class="form-group" id="loginConfirmGroup" hidden>
+                <label for="loginPinConfirm">ຢືນຢັນ PIN</label>
+                <input type="password" id="loginPinConfirm" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="ປ້ອນ PIN ອີກຄັ້ງ">
+            </div>
+
+            <p id="loginError" class="form-error" role="alert" hidden></p>
+            <button type="submit" class="btn-primary login-submit" id="loginSubmit">ເຂົ້າສູ່ລະບົບ</button>
+        </form>
+    </main>
+
     <div class="app-container">
 
         <!-- แถบเมนูด้านข้าง -->
@@ -59,7 +86,7 @@
                     ການແຈ້ງເຕືອນ <span class="notification-nav-count" id="notificationNavCount">0</span>
                 </a>
 
-                <a href="#backup" class="nav-link">
+                <a href="#backup" class="nav-link" data-admin-only>
                     <span class="nav-icon">⬇</span>
                     Backup &amp; Restore
                 </a>
@@ -96,17 +123,23 @@
                 </div>
 
                 <div class="user-area">
-                    <div class="user-avatar">U</div>
+                    <div class="user-avatar" id="userAvatar" aria-hidden="true">U</div>
 
                     <div class="user-info">
-                        <label for="memberSelect">สมาชิกที่กำลังใช้งาน</label>
+                        <div class="user-identity">
+                            <span class="user-name" id="userName">-</span>
+                            <span class="role-badge" id="userRole" hidden>admin</span>
+                        </div>
 
                         <div class="member-controls">
-                            <select id="memberSelect" aria-label="เลือกสมาชิกที่กำลังใช้งาน">
-                                <option value="">-- ເລືອກສະມາຊິກ --</option>
-                            </select>
-                            <button type="button" class="btn-secondary member-manage-btn" id="manageMembersBtn">
+                            <button type="button" class="btn-secondary member-manage-btn" id="manageMembersBtn" hidden>
                                 ຈັດການສະມາຊິກ
+                            </button>
+                            <button type="button" class="btn-secondary member-manage-btn" id="changePinBtn">
+                                ປ່ຽນ PIN
+                            </button>
+                            <button type="button" class="btn-secondary member-manage-btn" id="logoutBtn">
+                                ອອກຈາກລະບົບ
                             </button>
                         </div>
                     </div>
@@ -121,7 +154,7 @@
 
                         <h2>
                             สวัสดี,
-                            <span id="welcomeName">ຍັງບໍ່ໄດ້ເລືອກ</span>
+                            <span id="welcomeName">-</span>
                         </h2>
 
                         <p>มาดูกันว่าตอนนี้สิ่งของในบ้านเป็นอย่างไรบ้าง</p>
@@ -311,6 +344,33 @@
                     </p>
                 </div>
                     
+                <!-- ປ່ຽນ PIN ຂອງຕົວເອງ -->
+                <dialog id="changePinDialog" class="item-dialog members-dialog">
+                    <form id="changePinForm" class="item-form" novalidate>
+                        <div class="form-heading">
+                            <h2>ປ່ຽນ PIN</h2>
+                            <button type="button" id="closeChangePinDialog" class="close-dialog" aria-label="ປິດ">×</button>
+                        </div>
+                        <div class="form-group">
+                            <label for="currentPinInput">PIN ປັດຈຸບັນ</label>
+                            <input type="password" id="currentPinInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password">
+                        </div>
+                        <div class="form-group">
+                            <label for="newPinInput">PIN ໃໝ່ (ຕົວເລກ 4-6 ຫຼັກ)</label>
+                            <input type="password" id="newPinInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password">
+                        </div>
+                        <div class="form-group">
+                            <label for="confirmPinInput">ຢືນຢັນ PIN ໃໝ່</label>
+                            <input type="password" id="confirmPinInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password">
+                        </div>
+                        <p id="changePinError" class="form-error" role="alert" hidden></p>
+                        <div class="form-actions">
+                            <button type="button" id="cancelChangePinBtn" class="btn-secondary">ຍົກເລີກ</button>
+                            <button type="submit" class="btn-primary" id="saveChangePinBtn">ບັນທຶກ PIN ໃໝ່</button>
+                        </div>
+                    </form>
+                </dialog>
+
                 <!-- ຈັດການສະມາຊິກ -->
                 <dialog id="membersDialog" class="item-dialog members-dialog">
                     <div class="item-form">
@@ -514,7 +574,7 @@
                 <div class="notification-list" id="notificationList"><p class="empty-message">ກຳລັງກວດສອບ...</p></div>
             </section>
 
-            <section class="backup-section" id="backup">
+            <section class="backup-section" id="backup" data-admin-only>
                 <div class="backup-header">
                     <div>
                         <h2>Backup &amp; Restore</h2>

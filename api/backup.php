@@ -1,11 +1,18 @@
 <?php
+require_once __DIR__ . "/auth_guard.php";
+requireAdmin(); // backup and restore can read or replace every table: admin only
+
 header("Content-Type: application/json; charset=utf-8");
-require_once __DIR__ . "/db.php";
 
 function backupRespond(array $data, int $status = 200): void {
     http_response_code($status);
     echo json_encode($data, JSON_UNESCAPED_UNICODE);
     exit;
+}
+// login_attempts is temporary lock-out bookkeeping, so it is never backed up or restored.
+function backupTableList(PDO $pdo): array {
+    $rows = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM);
+    return array_values(array_filter($rows, static fn($row) => (string)$row[0] !== "login_attempts"));
 }
 function quoteIdentifier(string $name): string {
     if (!preg_match('/^[A-Za-z0-9_]+$/', $name)) throw new RuntimeException("Invalid database identifier");
@@ -15,7 +22,7 @@ function quoteIdentifier(string $name): string {
 try {
     if (isset($_GET["download"]) && $_GET["download"] === "1") {
         if ($_SERVER["REQUEST_METHOD"] !== "GET") backupRespond(["error" => "Method not allowed"], 405);
-        $tables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM);
+        $tables = backupTableList($pdo);
         $payload = ["format" => "home-storage-backup", "version" => 1, "created_at" => date(DATE_ATOM), "tables" => []];
         foreach ($tables as $tableRow) {
             $table = (string)$tableRow[0];
@@ -60,7 +67,7 @@ try {
     }
     if (!is_array($backup) || ($backup["format"] ?? null) !== "home-storage-backup" || ($backup["version"] ?? null) !== 1 || !isset($backup["tables"]) || !is_array($backup["tables"])) backupRespond(["error" => "ໄຟລ໌ນີ້ບໍ່ແມ່ນ Home Storage Backup ທີ່ຮອງຮັບ"], 400);
 
-    $dbTables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM);
+    $dbTables = backupTableList($pdo);
     $currentTableNames = array_map(static fn($r) => (string)$r[0], $dbTables);
     $backupTableNames = array_keys($backup["tables"]);
     sort($currentTableNames); sort($backupTableNames);

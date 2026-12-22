@@ -96,3 +96,55 @@ BORROW & RETURN POLISH (DEC 2026)
 - While the web app remains open, borrow records are refreshed from the database every 60 seconds; the 24-hour overdue list and navigation count update automatically.
 - The 24-hour reminder is shown inside this web app only. It does not send browser push, email, or alerts while the web app is closed.
 - Keep your existing api/db.php so your local database connection settings are preserved.
+
+
+LOGIN SYSTEM UPDATE (DEC 2026)
+==============================
+Members now log in with their name + a 4-6 digit PIN. The old "select active member" dropdown is gone.
+
+FILES IN THIS UPDATE
+- index.html, style.css, app.js                         (replace)
+- api/auth.php, api/auth_guard.php                      (new)
+- api/auth_migration.sql                                (new, run once)
+- api/borrow_migration.sql                              (new, only for a brand-new database)
+- api/items.php, locations.php, members.php, history.php, reports.php,
+  backup.php, borrow.php, current_member.php            (replace)
+- Keep your existing api/db.php. It is not part of this update.
+
+INSTALL
+1. Back up the database first: Backup & Restore page, "Download Backup".
+2. Copy the files above into C:\xampp\htdocs\home-storage, keeping the same paths.
+3. In phpMyAdmin, select database `home_storage` and run api/auth_migration.sql ONCE.
+   It adds members.pin_hash and members.role, makes the oldest active member the first admin,
+   and creates the login_attempts table. Running it twice fails on "duplicate column": that is harmless.
+   To make someone else the admin: UPDATE members SET role = 'admin' WHERE id = <id>;
+4. Open http://localhost/home-storage/ , choose the ADMIN name first and set its PIN
+   (an account with no PIN can be claimed by whoever opens the page first).
+5. Everyone else picks their name and sets their own PIN on first visit.
+
+HOW IT WORKS
+- Roles: admin = everything, plus manage members (add, rename, enable/disable, set role, reset PIN)
+  and Backup & Restore. member = items, locations, borrow/return, history, reports.
+- First visit: an account without a PIN asks the person to create one.
+- Admin "reset PIN" clears the PIN, so that person sets a new one at their next login.
+- Anyone can change their own PIN with the "ປ່ຽນ PIN" button.
+- Obvious PINs (0000, 1234, 4321, 123456 ...) are refused.
+- 5 wrong PINs for one member, or 20 from one device, lock logging in for 15 minutes.
+- Session ends after 8 hours without use, or when the member is disabled.
+- Every API now needs a login (401 otherwise). Item and borrow history use the logged-in member,
+  so the recorded person can no longer be changed from the browser.
+- An admin cannot disable, demote or reset the PIN of their own account, so one admin always remains.
+
+NOTES AND LIMITS
+- A 4-6 digit PIN is easy to guess if someone has unlimited tries; the lock-out above is what protects it.
+  This is meant for a home network, not for the open internet.
+- Backup files contain the PIN hashes (members table). Treat backup files as private.
+- Backups made BEFORE this update cannot be restored into the new structure (column mismatch message).
+  Download a new backup after installing. login_attempts is never part of a backup.
+- Resetting someone's PIN does not log out a session they already have open; disabling the member does.
+- borrow.php no longer creates the borrow_records table itself. A new database needs api/borrow_migration.sql.
+
+LOCKED OUT OF EVERY ADMIN ACCOUNT (run in phpMyAdmin):
+  UPDATE members SET role = 'admin', pin_hash = NULL WHERE id = <id>;
+  Then open the site, choose that name and set a new PIN.
+  To clear a login lock-out:  DELETE FROM login_attempts;

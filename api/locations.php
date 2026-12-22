@@ -1,6 +1,9 @@
 
 <?php
 
+require_once __DIR__ . "/auth_guard.php";
+requireLogin();
+
 require_once "db.php";
 
 header("Content-Type: application/json; charset=UTF-8");

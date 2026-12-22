@@ -1,3 +1,248 @@
+// =========================
+// AUTH: login / logout / session
+// =========================
+let currentUser = null;      // { id, name, role } while logged in
+let appStarted = false;
+let loginVisible = false;
+let rosterMembers = [];
+
+const loginScreen = document.getElementById("loginScreen");
+const loginForm = document.getElementById("loginForm");
+const loginMember = document.getElementById("loginMember");
+const loginPin = document.getElementById("loginPin");
+const loginPinLabel = document.getElementById("loginPinLabel");
+const loginConfirmGroup = document.getElementById("loginConfirmGroup");
+const loginPinConfirm = document.getElementById("loginPinConfirm");
+const loginSubtitle = document.getElementById("loginSubtitle");
+const loginSubmit = document.getElementById("loginSubmit");
+const loginError = document.getElementById("loginError");
+
+// Any API answer of 401 while logged in means the session ended: go back to the login screen.
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async function (input, init) {
+    const response = await nativeFetch(input, init);
+    if (response.status === 401 && currentUser) {
+        showLogin("ເຊດຊັນໝົດອາຍຸ ກະລຸນາເຂົ້າສູ່ລະບົບອີກຄັ້ງ");
+    }
+    return response;
+};
+
+async function authRequest(body) {
+    const response = await nativeFetch("api/auth.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    });
+    const result = await response.json();
+    if (!response.ok) {
+        const error = new Error(result.error || "ດຳເນີນການບໍ່ສຳເລັດ");
+        error.code = result.code;
+        throw error;
+    }
+    return result;
+}
+
+function setLoginError(message) {
+    loginError.textContent = message || "";
+    loginError.hidden = !message;
+}
+
+function selectedRosterMember() {
+    return rosterMembers.find(member => String(member.id) === loginMember.value) || null;
+}
+
+function updateLoginMode() {
+    const member = selectedRosterMember();
+    const setup = Boolean(member) && !member.hasPin;
+    loginConfirmGroup.hidden = !setup;
+    loginPin.autocomplete = setup ? "new-password" : "current-password";
+    loginPinLabel.textContent = setup ? "ຕັ້ງ PIN ໃໝ່" : "PIN";
+    loginSubtitle.textContent = setup
+        ? "ນີ້ແມ່ນການເຂົ້າຄັ້ງທຳອິດ ກະລຸນາຕັ້ງ PIN ຂອງເຈົ້າເອງ"
+        : "ເລືອກຊື່ຂອງເຈົ້າ ແລ້ວປ້ອນ PIN";
+    loginSubmit.textContent = setup ? "ຕັ້ງ PIN ແລະ ເຂົ້າສູ່ລະບົບ" : "ເຂົ້າສູ່ລະບົບ";
+}
+
+function renderLoginMembers(selectedId = "") {
+    loginMember.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "-- ເລືອກຊື່ --";
+    loginMember.appendChild(placeholder);
+    rosterMembers.forEach(member => {
+        const option = document.createElement("option");
+        option.value = String(member.id);
+        option.textContent = member.hasPin ? member.name : `${member.name} (ຍັງບໍ່ໄດ້ຕັ້ງ PIN)`;
+        loginMember.appendChild(option);
+    });
+    loginMember.value = rosterMembers.some(member => String(member.id) === String(selectedId)) ? String(selectedId) : "";
+    updateLoginMode();
+}
+
+async function loadRoster() {
+    const response = await nativeFetch("api/auth.php?action=roster", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "ໂຫຼດລາຍຊື່ສະມາຊິກບໍ່ສຳເລັດ");
+    rosterMembers = result.members || [];
+    renderLoginMembers(loginMember.value);
+    loginSubmit.disabled = rosterMembers.length === 0;
+    if (rosterMembers.length === 0) {
+        setLoginError("ຍັງບໍ່ມີສະມາຊິກໃນລະບົບ ກະລຸນາເພີ່ມສະມາຊິກຜ່ານ phpMyAdmin ກ່ອນ");
+    }
+}
+
+async function showLogin(message = "") {
+    currentUser = null;
+    document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close());
+    document.body.classList.remove("authenticated", "auth-checking");
+    const alreadyVisible = loginVisible;
+    loginVisible = true;
+    loginPin.value = "";
+    loginPinConfirm.value = "";
+    setLoginError(message);
+    if (alreadyVisible) return;
+    try {
+        await loadRoster();
+    } catch (error) {
+        setLoginError(error.message);
+    }
+    loginMember.focus();
+}
+
+function applyUserToUI() {
+    if (!currentUser) return;
+    const isAdmin = currentUser.role === "admin";
+    document.getElementById("userName").textContent = currentUser.name;
+    document.getElementById("userAvatar").textContent = Array.from(currentUser.name)[0] || "U";
+    document.getElementById("userRole").hidden = !isAdmin;
+    const welcome = document.getElementById("welcomeName");
+    if (welcome) welcome.textContent = currentUser.name;
+    document.querySelectorAll("[data-admin-only]").forEach(element => { element.hidden = !isAdmin; });
+    const manageButton = document.getElementById("manageMembersBtn");
+    if (manageButton) manageButton.hidden = !isAdmin;
+}
+
+function enterApp(user) {
+    currentUser = user;
+    loginVisible = false;
+    loginPin.value = "";
+    loginPinConfirm.value = "";
+    setLoginError("");
+    document.body.classList.remove("auth-checking");
+    document.body.classList.add("authenticated");
+    applyUserToUI();
+    if (!appStarted) {
+        appStarted = true;
+        initApp();
+    }
+}
+
+async function startAuth() {
+    try {
+        const response = await nativeFetch("api/auth.php?action=me", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "ກວດສອບການເຂົ້າສູ່ລະບົບບໍ່ສຳເລັດ");
+        if (result.user) {
+            enterApp(result.user);
+            return;
+        }
+        await showLogin();
+    } catch (error) {
+        await showLogin(error.message);
+    }
+}
+
+loginMember.addEventListener("change", () => {
+    setLoginError("");
+    loginPin.value = "";
+    loginPinConfirm.value = "";
+    updateLoginMode();
+    loginPin.focus();
+});
+
+loginForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const member = selectedRosterMember();
+    if (!member) { setLoginError("ກະລຸນາເລືອກຊື່ສະມາຊິກ"); loginMember.focus(); return; }
+    const setup = !member.hasPin;
+    const pin = loginPin.value.trim();
+    if (!/^[0-9]{4,6}$/.test(pin)) { setLoginError("PIN ຕ້ອງເປັນຕົວເລກ 4-6 ຫຼັກ"); loginPin.focus(); return; }
+    if (setup && pin !== loginPinConfirm.value.trim()) { setLoginError("PIN ທີ່ຢືນຢັນບໍ່ຕົງກັນ"); loginPinConfirm.focus(); return; }
+
+    setLoginError("");
+    loginSubmit.disabled = true;
+    try {
+        const result = await authRequest(setup
+            ? { action: "setup_pin", memberId: member.id, pin, confirmPin: loginPinConfirm.value.trim() }
+            : { action: "login", memberId: member.id, pin });
+        if (appStarted) { window.location.reload(); return; }   // session came back after expiry: reload clean data
+        enterApp(result.user);
+    } catch (error) {
+        setLoginError(error.message);
+        loginPin.value = "";
+        loginPinConfirm.value = "";
+        if (error.code === "pin_not_set" || error.code === "pin_already_set") {
+            try { await loadRoster(); } catch (rosterError) { console.error(rosterError); }
+        }
+        loginPin.focus();
+    } finally {
+        loginSubmit.disabled = rosterMembers.length === 0;
+    }
+});
+
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+    try { await authRequest({ action: "logout" }); } catch (error) { console.error(error); }
+    window.location.reload();
+});
+
+// Change my own PIN
+const changePinDialog = document.getElementById("changePinDialog");
+const changePinForm = document.getElementById("changePinForm");
+const changePinError = document.getElementById("changePinError");
+const currentPinInput = document.getElementById("currentPinInput");
+const newPinInput = document.getElementById("newPinInput");
+const confirmPinInput = document.getElementById("confirmPinInput");
+const saveChangePinBtn = document.getElementById("saveChangePinBtn");
+
+function setChangePinError(message) {
+    changePinError.textContent = message || "";
+    changePinError.hidden = !message;
+}
+
+function closeChangePinDialog() {
+    changePinDialog.close();
+    changePinForm.reset();
+    setChangePinError("");
+}
+
+document.getElementById("changePinBtn").addEventListener("click", () => {
+    changePinForm.reset();
+    setChangePinError("");
+    changePinDialog.showModal();
+    currentPinInput.focus();
+});
+document.getElementById("closeChangePinDialog").addEventListener("click", closeChangePinDialog);
+document.getElementById("cancelChangePinBtn").addEventListener("click", closeChangePinDialog);
+
+changePinForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const currentPin = currentPinInput.value.trim();
+    const newPin = newPinInput.value.trim();
+    const confirmPin = confirmPinInput.value.trim();
+    if (!/^[0-9]{4,6}$/.test(currentPin) || !/^[0-9]{4,6}$/.test(newPin)) { setChangePinError("PIN ຕ້ອງເປັນຕົວເລກ 4-6 ຫຼັກ"); return; }
+    if (newPin !== confirmPin) { setChangePinError("PIN ໃໝ່ທີ່ຢືນຢັນບໍ່ຕົງກັນ"); return; }
+    saveChangePinBtn.disabled = true;
+    try {
+        await authRequest({ action: "change_pin", currentPin, newPin, confirmPin });
+        closeChangePinDialog();
+        alert("ປ່ຽນ PIN ສຳເລັດ");
+    } catch (error) {
+        setChangePinError(error.message);
+    } finally {
+        saveChangePinBtn.disabled = false;
+    }
+});
+
 
 /* =========================
    INVENTORY SYSTEM
@@ -1170,8 +1415,6 @@ if (type === "house") {
 /* =========================
    MEMBER MANAGEMENT
 ========================= */
-const memberSelect = document.getElementById("memberSelect");
-const welcomeName = document.getElementById("welcomeName");
 const manageMembersBtn = document.getElementById("manageMembersBtn");
 const membersDialog = document.getElementById("membersDialog");
 const closeMembersDialog = document.getElementById("closeMembersDialog");
@@ -1185,79 +1428,23 @@ const membersList = document.getElementById("membersList");
 let members = [];
 let editingMemberId = null;
 
+// The active member is the logged-in user (verified on the server by session + PIN).
 function getSelectedMemberId() {
-    return memberSelect.value ? Number(memberSelect.value) : null;
-}
-
-function updateWelcomeName() {
-    const selected = members.find(member =>
-        Number(member.id) === getSelectedMemberId() && Number(member.isActive) === 1
-    );
-    welcomeName.textContent = selected ? selected.name : "ຍັງບໍ່ໄດ້ເລືອກ";
-}
-
-function renderMemberSelect(selectedId = null) {
-    memberSelect.replaceChildren();
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "-- ເລືອກສະມາຊິກ --";
-    memberSelect.appendChild(placeholder);
-
-    members.filter(member => Number(member.isActive) === 1).forEach(member => {
-        const option = document.createElement("option");
-        option.value = String(member.id);
-        option.textContent = member.name;
-        memberSelect.appendChild(option);
-    });
-
-    memberSelect.value = selectedId ? String(selectedId) : "";
-    updateWelcomeName();
+    return currentUser ? Number(currentUser.id) : null;
 }
 
 async function loadMembersFromAPI() {
-    const [membersResponse, currentResponse] = await Promise.all([
-        fetch("api/members.php"),
-        fetch("api/current_member.php")
-    ]);
-    if (!membersResponse.ok || !currentResponse.ok) {
+    const response = await fetch("api/members.php");
+    if (!response.ok) {
         throw new Error("ໂຫຼດຂໍ້ມູນສະມາຊິກບໍ່ສຳເລັດ");
     }
-    members = await membersResponse.json();
-    const currentData = await currentResponse.json();
-    const currentId = currentData.member ? Number(currentData.member.id) : null;
-    renderMemberSelect(currentId);
-}
-
-async function setCurrentMember(memberId) {
-    const response = await fetch("api/current_member.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId: memberId ? Number(memberId) : null })
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "ເລືອກສະມາຊິກບໍ່ສຳເລັດ");
-    return result;
-}
-
-memberSelect.addEventListener("change", async function () {
-    try {
-        if (!memberSelect.value) {
-            // ລ້າງສະມາຊິກປັດຈຸບັນໃນ session
-            await fetch("api/current_member.php", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ memberId: null })
-            });
-            updateWelcomeName();
-            return;
-        }
-        const result = await setCurrentMember(memberSelect.value);
-        welcomeName.textContent = result.member.name;
-    } catch (error) {
-        alert(error.message);
-        await loadMembersFromAPI();
+    members = await response.json();
+    const me = currentUser && members.find(member => Number(member.id) === Number(currentUser.id));
+    if (me && me.name !== currentUser.name) {
+        currentUser.name = me.name;
+        applyUserToUI();
     }
-});
+}
 
 function resetMemberForm() {
     editingMemberId = null;
@@ -1266,6 +1453,17 @@ function resetMemberForm() {
     memberFormError.textContent = "";
     saveMemberBtn.textContent = "+ ເພີ່ມສະມາຊິກ";
     cancelMemberEditBtn.hidden = true;
+}
+
+async function updateMember(payload) {
+    const response = await fetch("api/members.php", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "ບັນທຶກບໍ່ສຳເລັດ");
+    await refreshMembers();
 }
 
 function renderMembersList() {
@@ -1280,6 +1478,10 @@ function renderMembersList() {
 
     members.forEach(member => {
         const active = Number(member.isActive) === 1;
+        const isAdmin = member.role === "admin";
+        const hasPin = Number(member.hasPin) === 1;
+        const isSelf = currentUser && Number(member.id) === Number(currentUser.id);
+
         const row = document.createElement("div");
         row.className = "member-row" + (active ? "" : " inactive");
 
@@ -1288,18 +1490,34 @@ function renderMembersList() {
         const name = document.createElement("div");
         name.className = "member-row-name";
         name.textContent = member.name;
+        if (isAdmin) {
+            const badge = document.createElement("span");
+            badge.className = "role-badge";
+            badge.textContent = "admin";
+            name.append(" ", badge);
+        }
         const status = document.createElement("div");
         status.className = "member-row-status";
-        status.textContent = active ? "ໃຊ້ງານຢູ່" : "ປິດການໃຊ້ງານ";
+        const notes = [active ? "ໃຊ້ງານຢູ່" : "ປິດການໃຊ້ງານ"];
+        if (active && !hasPin) notes.push("ຍັງບໍ່ໄດ້ຕັ້ງ PIN");
+        if (isSelf) notes.push("ບັນຊີຂອງເຈົ້າ");
+        status.textContent = notes.join(" · ");
         info.append(name, status);
 
         const actions = document.createElement("div");
         actions.className = "member-row-actions";
-        const editBtn = document.createElement("button");
-        editBtn.type = "button";
-        editBtn.className = "btn-secondary";
-        editBtn.textContent = "ແກ້ໄຂ";
-        editBtn.addEventListener("click", () => {
+        const addAction = (label, className, handler) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = className;
+            button.textContent = label;
+            button.addEventListener("click", async () => {
+                try { await handler(); } catch (error) { alert(error.message); }
+            });
+            actions.appendChild(button);
+        };
+
+        addAction("ແກ້ໄຂຊື່", "btn-secondary", () => {
             editingMemberId = Number(member.id);
             memberNameInput.value = member.name;
             saveMemberBtn.textContent = "ບັນທຶກການແກ້ໄຂ";
@@ -1307,29 +1525,30 @@ function renderMembersList() {
             memberFormError.hidden = true;
             memberNameInput.focus();
         });
-        actions.appendChild(editBtn);
 
-        const statusBtn = document.createElement("button");
-        statusBtn.type = "button";
-        statusBtn.className = active ? "btn-delete" : "btn-primary";
-        statusBtn.textContent = active ? "ປິດໃຊ້ງານ" : "ເປີດໃຊ້ງານ";
-        statusBtn.addEventListener("click", async () => {
-            const actionText = active ? "ປິດການໃຊ້ງານ" : "ເປີດການໃຊ້ງານ";
-            if (!confirm(`ຕ້ອງການ${actionText}ສະມາຊິກ “${member.name}” ຫຼືບໍ່?\nປະຫວັດເກົ່າຈະຍັງຄົງຢູ່.`)) return;
-            try {
-                const response = await fetch("api/members.php", {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ id: Number(member.id), isActive: !active })
+        if (active && !isSelf) {
+            addAction(isAdmin ? "ປ່ຽນເປັນສະມາຊິກທົ່ວໄປ" : "ຕັ້ງເປັນ admin", "btn-secondary", async () => {
+                const next = isAdmin ? "member" : "admin";
+                const text = isAdmin ? "ຖອດສິດ admin ຂອງ" : "ໃຫ້ສິດ admin ແກ່";
+                if (!confirm(`ຕ້ອງການ${text} “${member.name}” ຫຼືບໍ່?`)) return;
+                await updateMember({ id: Number(member.id), role: next });
+            });
+            if (hasPin) {
+                addAction("ຣີເຊັດ PIN", "btn-secondary", async () => {
+                    if (!confirm(`ຣີເຊັດ PIN ຂອງ “${member.name}” ຫຼືບໍ່?\nລາວຈະຕ້ອງຕັ້ງ PIN ໃໝ່ຕອນເຂົ້າສູ່ລະບົບຄັ້ງຕໍ່ໄປ.`)) return;
+                    await updateMember({ id: Number(member.id), resetPin: true });
                 });
-                const result = await response.json();
-                if (!response.ok) throw new Error(result.error || "ປ່ຽນສະຖານະບໍ່ສຳເລັດ");
-                await refreshMembers();
-            } catch (error) {
-                alert(error.message);
             }
-        });
-        actions.appendChild(statusBtn);
+        }
+
+        if (!isSelf) {
+            addAction(active ? "ປິດໃຊ້ງານ" : "ເປີດໃຊ້ງານ", active ? "btn-delete" : "btn-primary", async () => {
+                const actionText = active ? "ປິດການໃຊ້ງານ" : "ເປີດການໃຊ້ງານ";
+                if (!confirm(`ຕ້ອງການ${actionText}ສະມາຊິກ “${member.name}” ຫຼືບໍ່?\nປະຫວັດເກົ່າຈະຍັງຄົງຢູ່.`)) return;
+                await updateMember({ id: Number(member.id), isActive: !active });
+            });
+        }
+
         row.append(info, actions);
         membersList.appendChild(row);
     });
@@ -1375,16 +1594,7 @@ memberForm.addEventListener("submit", async event => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "ບັນທຶກສະມາຊິກບໍ່ສຳເລັດ");
 
-        const previousSelection = getSelectedMemberId();
         await refreshMembers();
-        if (!isEditing && result.member) {
-            memberSelect.value = String(result.member.id);
-            const selected = await setCurrentMember(result.member.id);
-            welcomeName.textContent = selected.member.name;
-        } else if (previousSelection) {
-            memberSelect.value = String(previousSelection);
-            updateWelcomeName();
-        }
         resetMemberForm();
     } catch (error) {
         memberFormError.textContent = error.message;
@@ -1567,8 +1777,7 @@ async function loadBorrowRecords() {
 
 async function handleBorrowAction(itemId, action) {
     if (!getSelectedMemberId()) {
-        alert("ກະລຸນາເລືອກສະມາຊິກທີ່ກຳລັງໃຊ້ງານກ່ອນ");
-        memberSelect.focus();
+        showLogin("ກະລຸນາເຂົ້າສູ່ລະບົບກ່ອນ");
         return;
     }
     const item = items.find(entry => String(entry.id) === String(itemId));
@@ -1754,7 +1963,7 @@ async function initApp() {
     await Promise.all([loadActivityHistory(), loadReportsFromAPI()]);
 }
 
-initApp();
+startAuth();
 
 
 

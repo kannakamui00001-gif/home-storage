@@ -1,5 +1,6 @@
 <?php
-if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+require_once __DIR__ . "/auth_guard.php";
+requireLogin();
 header("Content-Type: application/json; charset=utf-8");
 require_once "db.php";
 
@@ -35,17 +36,6 @@ function currentBorrowMember(PDO $pdo): int
 }
 
 try {
-    $pdo->exec("CREATE TABLE IF NOT EXISTS borrow_records (
-    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    item_id VARCHAR(100) NOT NULL,
-    borrower_member_id INT NOT NULL,
-    borrowed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    returned_by_member_id INT NULL,
-    returned_at DATETIME NULL,
-    INDEX idx_borrow_active (item_id, returned_at),
-    INDEX idx_borrow_due (returned_at, borrowed_at)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
-
     $method = $_SERVER["REQUEST_METHOD"];
     if ($method === "GET") {
         $stmt = $pdo->query("SELECT br.id, br.item_id AS itemId, i.name AS itemName, i.category,
