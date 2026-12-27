@@ -1338,3 +1338,27 @@ body.auth-checking .login-card { visibility: hidden; }
     vertical-align: middle;
 }
 .member-controls { flex-wrap: wrap; }
+
+/* =========================
+   CLEAR HISTORY
+========================= */
+.history-header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-danger-outline { color: #b91c1c; border-color: #fecaca; }
+.btn-danger-outline:hover { background: #fef2f2; }
+.choice-group { margin: 0 0 16px; padding: 0; border: 0; min-width: 0; }
+.choice-group legend { margin-bottom: 8px; font-size: 13px; font-weight: bold; }
+.choice-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    cursor: pointer;
+}
+.choice-row:has(input:checked) { border-color: var(--primary); background: var(--primary-light); }
+.choice-row input[type="radio"] { width: auto; margin: 0; accent-color: var(--primary); }
+.choice-row span { flex: 1; }
+.choice-row select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 7px; background: white; }
+.dialog-note { margin-bottom: 12px; color: var(--text-muted); font-size: 12px; }

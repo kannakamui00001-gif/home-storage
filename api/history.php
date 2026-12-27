@@ -16,12 +16,35 @@ function historyJson(array $data, int $statusCode = 200): void
     exit;
 }
 
-if ($_SERVER["REQUEST_METHOD"] !== "GET") {
-    header("Allow: GET");
+if (!in_array($_SERVER["REQUEST_METHOD"], ["GET", "DELETE"], true)) {
+    header("Allow: GET, DELETE");
     historyJson(["error" => "ไม่รองรับ Method นี้"], 405);
 }
 
 try {
+    // Clear history: admin only. Only activity_logs is touched, never items or borrow records.
+    //   {"mode":"latest","count":N}  deletes the N most recent entries
+    //   {"mode":"all"}               deletes every entry
+    if ($_SERVER["REQUEST_METHOD"] === "DELETE") {
+        requireAdmin();
+        $data = json_decode(file_get_contents("php://input"), true);
+        if (!is_array($data)) historyJson(["error" => "ຂໍ້ມູນບໍ່ຖືກຕ້ອງ"], 400);
+
+        $mode = $data["mode"] ?? "";
+        if ($mode === "all") {
+            $deleted = $pdo->exec("DELETE FROM activity_logs");
+        } elseif ($mode === "latest") {
+            $count = filter_var($data["count"] ?? null, FILTER_VALIDATE_INT);
+            if ($count === false || $count < 1 || $count > 1000) {
+                historyJson(["error" => "ຈຳນວນທີ່ຈະລົບຕ້ອງຢູ່ລະຫວ່າງ 1-1000 ລາຍການ"], 400);
+            }
+            $deleted = $pdo->exec("DELETE FROM activity_logs ORDER BY created_at DESC, id DESC LIMIT " . (int) $count);
+        } else {
+            historyJson(["error" => "ຮູບແບບການລົບບໍ່ຖືກຕ້ອງ"], 400);
+        }
+        historyJson(["message" => "ລົບປະຫວັດສຳເລັດ", "deleted" => (int) $deleted]);
+    }
+
     $limit = filter_var($_GET["limit"] ?? 100, FILTER_VALIDATE_INT);
     if ($limit === false || $limit < 1) $limit = 100;
     $limit = min($limit, 200);
@@ -78,5 +101,5 @@ try {
     historyJson(["activities" => $rows]);
 } catch (Throwable $e) {
     error_log($e->getMessage());
-    historyJson(["error" => "ບໍ່ສາມາດໂຫຼດປະຫວັດກິດຈະກຳໄດ້"], 500);
+    historyJson(["error" => "ດຳເນີນການກັບປະຫວັດກິດຈະກຳບໍ່ສຳເລັດ"], 500);
 }

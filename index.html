@@ -371,6 +371,40 @@
                     </form>
                 </dialog>
 
+                <!-- ລົບປະຫວັດກິດຈະກຳ (admin) -->
+                <dialog id="clearHistoryDialog" class="item-dialog members-dialog">
+                    <form id="clearHistoryForm" class="item-form">
+                        <div class="form-heading">
+                            <h2>ລົບປະຫວັດກິດຈະກຳ</h2>
+                            <button type="button" id="closeClearHistoryDialog" class="close-dialog" aria-label="ປິດ">×</button>
+                        </div>
+
+                        <fieldset class="choice-group">
+                            <legend>ເລືອກສິ່ງທີ່ຈະລົບ</legend>
+                            <label class="choice-row">
+                                <input type="radio" name="clearMode" value="latest" checked>
+                                <span>ລົບລາຍການຫຼ້າສຸດ</span>
+                                <select id="clearHistoryCount" aria-label="ຈຳນວນລາຍການທີ່ຈະລົບ">
+                                    <option value="10">10 ລາຍການ</option>
+                                    <option value="50">50 ລາຍການ</option>
+                                    <option value="100">100 ລາຍການ</option>
+                                </select>
+                            </label>
+                            <label class="choice-row">
+                                <input type="radio" name="clearMode" value="all">
+                                <span>ລົບທັງໝົດ</span>
+                            </label>
+                        </fieldset>
+
+                        <p class="dialog-note">ການລົບບໍ່ສາມາດກູ້ຄືນໄດ້ (ຄວນ Backup ກ່ອນ). ລົບສະເພາະປະຫວັດກິດຈະກຳ, ບໍ່ກະທົບສິ່ງຂອງ, ສະຖານທີ່ ແລະ ລາຍການຢືມ-ຄືນ.</p>
+                        <p id="clearHistoryError" class="form-error" role="alert" hidden></p>
+                        <div class="form-actions">
+                            <button type="button" id="cancelClearHistoryBtn" class="btn-secondary">ຍົກເລີກ</button>
+                            <button type="submit" class="btn-danger" id="confirmClearHistoryBtn">ລົບປະຫວັດ</button>
+                        </div>
+                    </form>
+                </dialog>
+
                 <!-- ຈັດການສະມາຊິກ -->
                 <dialog id="membersDialog" class="item-dialog members-dialog">
                     <div class="item-form">
@@ -608,7 +642,10 @@
                         <h2>ประวัติกิจกรรม</h2>
                         <p>ກວດເບິ່ງປະຫວັດການເພີ່ມ, ແກ້ໄຂ ແລະ ລຶບສິ່ງຂອງ</p>
                     </div>
-                    <button type="button" class="btn-secondary" id="refreshHistoryBtn">↻ ໂຫຼດໃໝ່</button>
+                    <div class="history-header-actions">
+                        <button type="button" class="btn-secondary" id="refreshHistoryBtn">↻ ໂຫຼດໃໝ່</button>
+                        <button type="button" class="btn-secondary btn-danger-outline" id="clearHistoryBtn" data-admin-only hidden>ລົບປະຫວັດ</button>
+                    </div>
                 </div>
                 <div class="history-filters">
                     <input type="search" id="historySearch" placeholder="ຄົ້ນຫາລາຍລະອຽດ, ຊື່ສະມາຊິກ..." aria-label="ຄົ້ນຫາປະຫວັດ">

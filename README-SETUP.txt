@@ -148,3 +148,12 @@ LOCKED OUT OF EVERY ADMIN ACCOUNT (run in phpMyAdmin):
   UPDATE members SET role = 'admin', pin_hash = NULL WHERE id = <id>;
   Then open the site, choose that name and set a new PIN.
   To clear a login lock-out:  DELETE FROM login_attempts;
+
+
+CLEAR ACTIVITY HISTORY (DEC 2026)
+=================================
+Admins get a "ລົບປະຫວັດ" button on the History page: delete the latest 10 / 50 / 100 entries, or everything.
+- Only the activity_logs table is affected. Items, locations, members and borrow records are untouched.
+- Cannot be undone: download a Backup first. Members who are not admin do not see the button and the
+  server refuses the request (403).
+- No database change is needed. Files: index.html, style.css, app.js, api/history.php.

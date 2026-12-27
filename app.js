@@ -1944,6 +1944,75 @@ if (historySearch) historySearch.addEventListener("input", () => {
 });
 if (historyAction) historyAction.addEventListener("change", loadActivityHistory);
 if (historyMember) historyMember.addEventListener("change", loadActivityHistory);
+
+// Clear activity history (admin only; the server enforces this too)
+const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+const clearHistoryDialog = document.getElementById("clearHistoryDialog");
+const clearHistoryForm = document.getElementById("clearHistoryForm");
+const clearHistoryCount = document.getElementById("clearHistoryCount");
+const clearHistoryError = document.getElementById("clearHistoryError");
+const confirmClearHistoryBtn = document.getElementById("confirmClearHistoryBtn");
+
+function selectedClearMode() {
+    return clearHistoryForm.elements.clearMode.value;
+}
+
+function updateClearHistoryChoice() {
+    clearHistoryCount.disabled = selectedClearMode() !== "latest";
+}
+
+function closeClearHistoryDialog() {
+    clearHistoryDialog.close();
+    clearHistoryForm.reset();
+    clearHistoryError.hidden = true;
+    updateClearHistoryChoice();
+}
+
+if (clearHistoryBtn) {
+    clearHistoryBtn.addEventListener("click", () => {
+        clearHistoryForm.reset();
+        clearHistoryError.hidden = true;
+        updateClearHistoryChoice();
+        clearHistoryDialog.showModal();
+    });
+    clearHistoryForm.addEventListener("change", updateClearHistoryChoice);
+    document.getElementById("closeClearHistoryDialog").addEventListener("click", closeClearHistoryDialog);
+    document.getElementById("cancelClearHistoryBtn").addEventListener("click", closeClearHistoryDialog);
+
+    clearHistoryForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const mode = selectedClearMode();
+        const count = Number(clearHistoryCount.value);
+        const question = mode === "all"
+            ? "ລົບປະຫວັດກິດຈະກຳ “ທັງໝົດ” ແທ້ບໍ?\nການລົບນີ້ບໍ່ສາມາດກູ້ຄືນໄດ້."
+            : `ລົບປະຫວັດກິດຈະກຳ ${count} ລາຍການຫຼ້າສຸດ ແທ້ບໍ?\nການລົບນີ້ບໍ່ສາມາດກູ້ຄືນໄດ້.`;
+        if (!confirm(question)) return;
+
+        confirmClearHistoryBtn.disabled = true;
+        clearHistoryError.hidden = true;
+        try {
+            const response = await fetch("api/history.php", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(mode === "all" ? { mode } : { mode, count })
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "ລົບປະຫວັດບໍ່ສຳເລັດ");
+            closeClearHistoryDialog();
+            // reset the filters so the table and the dashboard "recent activity" both show the new state
+            historySearch.value = "";
+            historyAction.value = "";
+            historyMember.value = "";
+            await loadActivityHistory();
+            alert(`ລົບປະຫວັດແລ້ວ ${result.deleted} ລາຍການ`);
+        } catch (error) {
+            clearHistoryError.textContent = error.message;
+            clearHistoryError.hidden = false;
+        } finally {
+            confirmClearHistoryBtn.disabled = false;
+        }
+    });
+}
 if (refreshHistoryBtn) refreshHistoryBtn.addEventListener("click", loadActivityHistory);
 
 // ເລີ່ມຕົ້ນໂຫຼດຂໍ້ມູນ
