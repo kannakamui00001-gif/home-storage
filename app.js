@@ -94,7 +94,7 @@ async function loadRoster() {
 async function showLogin(message = "") {
     currentUser = null;
     document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close());
-    document.body.classList.remove("authenticated", "auth-checking");
+    document.body.classList.remove("authenticated", "auth-checking", "is-admin");
     const alreadyVisible = loginVisible;
     loginVisible = true;
     loginPin.value = "";
@@ -112,6 +112,7 @@ async function showLogin(message = "") {
 function applyUserToUI() {
     if (!currentUser) return;
     const isAdmin = currentUser.role === "admin";
+    document.body.classList.toggle("is-admin", isAdmin);
     document.getElementById("userName").textContent = currentUser.name;
     document.getElementById("userAvatar").textContent = Array.from(currentUser.name)[0] || "U";
     document.getElementById("userRole").hidden = !isAdmin;
@@ -1881,17 +1882,26 @@ function renderHistoryTable(rows) {
     if (!rows.length) {
         const tr = document.createElement("tr");
         const td = document.createElement("td");
-        td.colSpan = 4;
+        td.colSpan = 5;
         td.className = "history-empty";
         td.textContent = "ບໍ່ພົບປະຫວັດກິດຈະກຳ";
         tr.appendChild(td);
         historyTableBody.appendChild(tr);
         historyCount.textContent = "ພົບ 0 ລາຍການ";
+        updateHistorySelection();
         return;
     }
 
     rows.forEach(activity => {
         const tr = document.createElement("tr");
+        const selectCell = document.createElement("td");
+        selectCell.className = "history-select-col";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "history-row-check";
+        checkbox.value = String(activity.id);
+        checkbox.setAttribute("aria-label", "ເລືອກລາຍການນີ້");
+        selectCell.appendChild(checkbox);
         const date = document.createElement("td");
         date.textContent = formatHistoryDate(activity.createdAt);
         const member = document.createElement("td");
@@ -1903,10 +1913,11 @@ function renderHistoryTable(rows) {
         actionCell.appendChild(badge);
         const description = document.createElement("td");
         description.textContent = activity.description || activity.itemName || "—";
-        tr.append(date, member, actionCell, description);
+        tr.append(selectCell, date, member, actionCell, description);
         historyTableBody.appendChild(tr);
     });
     historyCount.textContent = `ສະແດງ ${rows.length} ລາຍການຫຼ້າສຸດ`;
+    updateHistorySelection();
 }
 
 async function loadActivityHistory() {
@@ -1929,7 +1940,7 @@ async function loadActivityHistory() {
         historyTableBody.replaceChildren();
         const tr = document.createElement("tr");
         const td = document.createElement("td");
-        td.colSpan = 4;
+        td.colSpan = 5;
         td.className = "history-empty";
         td.textContent = error.message;
         tr.appendChild(td);
@@ -1952,6 +1963,71 @@ const clearHistoryForm = document.getElementById("clearHistoryForm");
 const clearHistoryCount = document.getElementById("clearHistoryCount");
 const clearHistoryError = document.getElementById("clearHistoryError");
 const confirmClearHistoryBtn = document.getElementById("confirmClearHistoryBtn");
+
+// Delete only the ticked history rows (admin only)
+const historySelectAll = document.getElementById("historySelectAll");
+const historyBulkBar = document.getElementById("historyBulkBar");
+const historyBulkCount = document.getElementById("historyBulkCount");
+const deleteSelectedHistoryBtn = document.getElementById("deleteSelectedHistoryBtn");
+
+function checkedHistoryIds() {
+    return [...document.querySelectorAll("#historyTableBody .history-row-check:checked")].map(box => Number(box.value));
+}
+
+function updateHistorySelection() {
+    if (!historyBulkBar) return;
+    const boxes = [...document.querySelectorAll("#historyTableBody .history-row-check")];
+    const checked = boxes.filter(box => box.checked).length;
+    historyBulkBar.hidden = checked === 0;
+    historyBulkCount.textContent = `ເລືອກແລ້ວ ${checked} ລາຍການ`;
+    historySelectAll.checked = boxes.length > 0 && checked === boxes.length;
+    historySelectAll.indeterminate = checked > 0 && checked < boxes.length;
+}
+
+async function refreshRecentActivities() {
+    try {
+        const response = await fetch("api/history.php?limit=5");
+        const result = await response.json();
+        if (response.ok) renderRecentActivities(result.activities || []);
+    } catch (error) {
+        console.error("Refresh recent activity failed:", error);
+    }
+}
+
+if (historySelectAll) {
+    historySelectAll.addEventListener("change", () => {
+        document.querySelectorAll("#historyTableBody .history-row-check").forEach(box => { box.checked = historySelectAll.checked; });
+        updateHistorySelection();
+    });
+    historyTableBody.addEventListener("change", event => {
+        if (event.target.classList.contains("history-row-check")) updateHistorySelection();
+    });
+    document.getElementById("clearSelectionBtn").addEventListener("click", () => {
+        document.querySelectorAll("#historyTableBody .history-row-check").forEach(box => { box.checked = false; });
+        updateHistorySelection();
+    });
+    deleteSelectedHistoryBtn.addEventListener("click", async () => {
+        const ids = checkedHistoryIds();
+        if (ids.length === 0) return;
+        if (!confirm(`ລົບປະຫວັດກິດຈະກຳທີ່ເລືອກ ${ids.length} ລາຍການ ແທ້ບໍ?\nການລົບນີ້ບໍ່ສາມາດກູ້ຄືນໄດ້.`)) return;
+        deleteSelectedHistoryBtn.disabled = true;
+        try {
+            const response = await fetch("api/history.php", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mode: "selected", ids })
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "ລົບປະຫວັດບໍ່ສຳເລັດ");
+            await Promise.all([loadActivityHistory(), refreshRecentActivities()]);
+            alert(`ລົບປະຫວັດແລ້ວ ${result.deleted} ລາຍການ`);
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            deleteSelectedHistoryBtn.disabled = false;
+        }
+    });
+}
 
 function selectedClearMode() {
     return clearHistoryForm.elements.clearMode.value;

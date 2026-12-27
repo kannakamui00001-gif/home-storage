@@ -156,4 +156,7 @@ Admins get a "ລົບປະຫວັດ" button on the History page: delete th
 - Only the activity_logs table is affected. Items, locations, members and borrow records are untouched.
 - Cannot be undone: download a Backup first. Members who are not admin do not see the button and the
   server refuses the request (403).
+- Delete only some entries: admins also see a checkbox on every row of the History table.
+  Tick the rows (or the top checkbox for all shown rows), then press "ລົບທີ່ເລືອກ".
+  Works together with the search/filter boxes, so you can filter first and then tick.
 - No database change is needed. Files: index.html, style.css, app.js, api/history.php.

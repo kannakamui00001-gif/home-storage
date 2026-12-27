@@ -25,6 +25,7 @@ try {
     // Clear history: admin only. Only activity_logs is touched, never items or borrow records.
     //   {"mode":"latest","count":N}  deletes the N most recent entries
     //   {"mode":"all"}               deletes every entry
+    //   {"mode":"selected","ids":[..]} deletes just those entries
     if ($_SERVER["REQUEST_METHOD"] === "DELETE") {
         requireAdmin();
         $data = json_decode(file_get_contents("php://input"), true);
@@ -39,6 +40,21 @@ try {
                 historyJson(["error" => "ຈຳນວນທີ່ຈະລົບຕ້ອງຢູ່ລະຫວ່າງ 1-1000 ລາຍການ"], 400);
             }
             $deleted = $pdo->exec("DELETE FROM activity_logs ORDER BY created_at DESC, id DESC LIMIT " . (int) $count);
+        } elseif ($mode === "selected") {
+            $ids = $data["ids"] ?? null;
+            if (!is_array($ids) || count($ids) < 1 || count($ids) > 200) {
+                historyJson(["error" => "ກະລຸນາເລືອກລາຍການ 1-200 ລາຍການ"], 400);
+            }
+            $clean = [];
+            foreach ($ids as $id) {
+                $valid = filter_var($id, FILTER_VALIDATE_INT);
+                if ($valid === false || $valid < 1) historyJson(["error" => "ລະຫັດລາຍການບໍ່ຖືກຕ້ອງ"], 400);
+                $clean[] = (int) $valid;
+            }
+            $clean = array_values(array_unique($clean));
+            $statement = $pdo->prepare("DELETE FROM activity_logs WHERE id IN (" . implode(",", array_fill(0, count($clean), "?")) . ")");
+            $statement->execute($clean);
+            $deleted = $statement->rowCount();
         } else {
             historyJson(["error" => "ຮູບແບບການລົບບໍ່ຖືກຕ້ອງ"], 400);
         }

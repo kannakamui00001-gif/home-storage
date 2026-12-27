@@ -661,10 +661,15 @@
                         <option value="">ສະມາຊິກທັງໝົດ</option>
                     </select>
                 </div>
+                <div class="history-bulk" id="historyBulkBar" hidden>
+                    <span id="historyBulkCount"></span>
+                    <button type="button" class="btn-danger" id="deleteSelectedHistoryBtn">ລົບທີ່ເລືອກ</button>
+                    <button type="button" class="btn-secondary" id="clearSelectionBtn">ຍົກເລີກການເລືອກ</button>
+                </div>
                 <div class="history-table-wrap">
                     <table class="history-table">
-                        <thead><tr><th>ວັນທີ / ເວລາ</th><th>ສະມາຊິກ</th><th>ກິດຈະກຳ</th><th>ລາຍລະອຽດ</th></tr></thead>
-                        <tbody id="historyTableBody"><tr><td colspan="4" class="history-empty">ກຳລັງໂຫຼດ...</td></tr></tbody>
+                        <thead><tr><th class="history-select-col"><input type="checkbox" id="historySelectAll" aria-label="ເລືອກທຸກລາຍການທີ່ສະແດງ"></th><th>ວັນທີ / ເວລາ</th><th>ສະມາຊິກ</th><th>ກິດຈະກຳ</th><th>ລາຍລະອຽດ</th></tr></thead>
+                        <tbody id="historyTableBody"><tr><td colspan="5" class="history-empty">ກຳລັງໂຫຼດ...</td></tr></tbody>
                     </table>
                 </div>
                 <p class="history-count" id="historyCount"></p>
