@@ -41,6 +41,15 @@ function validateItemData( array $data)
     $status = $data["status"] ?? "";
     $storageLocations = $data["storageLocations"] ?? [];
 
+    // null = not sent (keep the current value when editing)
+    $isPrivate = null;
+    if (array_key_exists("isPrivate", $data)) {
+        $isPrivate = filter_var($data["isPrivate"], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($isPrivate === null) {
+            sendJson(["error" => "ຄ່າສິ່ງຂອງສ່ວນຕົວບໍ່ຖືກຕ້ອງ"], 400);
+        }
+    }
+
     if ($name === "" || $category === "") {
         sendJson(["error" => "กรุณากรอกชื่อและหมวดหมู่สิ่งของ"], 400);
     }
@@ -126,6 +135,7 @@ function validateItemData( array $data)
         "type" => $type,
         "quantity" => $quantity,
         "status" => $status,
+        "isPrivate" => $isPrivate,
         "storageLocations" => $cleanLocations
     ];
 }
@@ -223,12 +233,14 @@ function getItemById(PDO $pdo, string $itemId)
             i.type,
             i.quantity,
             i.status,
+            i.is_private AS isPrivate,
+            i.created_by AS createdBy,
             i.created_at AS createdAt,
             il.location_id AS locationId,
             il.quantity AS locationQuantity
          FROM items i
          LEFT JOIN item_locations il ON il.item_id = i.id
-         WHERE i.id = :id
+         WHERE i.id = :id AND " . itemVisibleSql("i") . "
          ORDER BY i.created_at DESC"
     );
 
@@ -246,6 +258,8 @@ function getItemById(PDO $pdo, string $itemId)
         "type" => $rows[0]["type"],
         "quantity" => (int) $rows[0]["quantity"],
         "status" => $rows[0]["status"],
+        "isPrivate" => (int) $rows[0]["isPrivate"] === 1,
+        "isOwner" => $rows[0]["createdBy"] !== null && (int) $rows[0]["createdBy"] === (int) authCurrentUser()["id"],
         "createdAt" => $rows[0]["createdAt"],
         "storageLocations" => []
     ];
@@ -274,13 +288,17 @@ try {
                 i.type,
                 i.quantity,
                 i.status,
+                i.is_private AS isPrivate,
+                i.created_by AS createdBy,
                 i.created_at AS createdAt,
                 il.location_id AS locationId,
                 il.quantity AS locationQuantity
              FROM items i
              LEFT JOIN item_locations il ON il.item_id = i.id
+             WHERE " . itemVisibleSql("i") . "
              ORDER BY i.created_at DESC"
         );
+        $currentMemberId = (int) authCurrentUser()["id"];
 
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
         $items = [];
@@ -296,6 +314,8 @@ try {
                     "type" => $row["type"],
                     "quantity" => (int) $row["quantity"],
                     "status" => $row["status"],
+                    "isPrivate" => (int) $row["isPrivate"] === 1,
+                    "isOwner" => $row["createdBy"] !== null && (int) $row["createdBy"] === $currentMemberId,
                     "createdAt" => $row["createdAt"],
                     "storageLocations" => []
                 ];
@@ -324,9 +344,9 @@ try {
 
         $statement = $pdo->prepare(
             "INSERT INTO items
-                (id, name, category, type, quantity, status, created_by)
+                (id, name, category, type, quantity, status, is_private, created_by)
              VALUES
-                (:id, :name, :category, :type, :quantity, :status, :created_by)"
+                (:id, :name, :category, :type, :quantity, :status, :is_private, :created_by)"
         );
 
         $statement->execute([
@@ -336,18 +356,22 @@ try {
             "type" => $data["type"],
             "quantity" => $data["quantity"],
             "status" => $data["status"],
+            "is_private" => $data["isPrivate"] ? 1 : 0,
             "created_by" => $memberId
         ]);
 
         insertItemLocations($pdo, $itemId, $data["storageLocations"]);
 
-        addActivityLog(
-            $pdo,
-            $itemId,
-            $memberId,
-            "create",
-            "เพิ่มสิ่งของ: " . $data["name"]
-        );
+        // Private items leave no trace in the shared activity history.
+        if (!$data["isPrivate"]) {
+            addActivityLog(
+                $pdo,
+                $itemId,
+                $memberId,
+                "create",
+                "เพิ่มสิ่งของ: " . $data["name"]
+            );
+        }
 
         $pdo->commit();
 
@@ -370,14 +394,26 @@ try {
 
         $pdo->beginTransaction();
 
+        // An item the member may not see is reported as "not found".
         $checkItem = $pdo->prepare(
-            "SELECT id FROM items WHERE id = :id FOR UPDATE"
+            "SELECT i.id, i.is_private, i.created_by FROM items i
+             WHERE i.id = :id AND " . itemVisibleSql("i") . " FOR UPDATE"
         );
         $checkItem->execute(["id" => $itemId]);
+        $existing = $checkItem->fetch(PDO::FETCH_ASSOC);
 
-        if (!$checkItem->fetch(PDO::FETCH_ASSOC)) {
+        if (!$existing) {
             $pdo->rollBack();
             sendJson(["error" => "ไม่พบสิ่งของที่ต้องการแก้ไข"], 404);
+        }
+
+        $wasPrivate = (int) $existing["is_private"] === 1;
+        $isOwner = $existing["created_by"] !== null && (int) $existing["created_by"] === $memberId;
+        $willBePrivate = $data["isPrivate"] === null ? $wasPrivate : (bool) $data["isPrivate"];
+
+        if ($willBePrivate !== $wasPrivate && !$isOwner) {
+            $pdo->rollBack();
+            sendJson(["error" => "ສະເພາະເຈົ້າຂອງສິ່ງຂອງເທົ່ານັ້ນທີ່ປ່ຽນເປັນສິ່ງຂອງສ່ວນຕົວໄດ້"], 403);
         }
 
         $activeLoanCheck = $pdo->prepare("SELECT id FROM borrow_records WHERE item_id = :id AND returned_at IS NULL LIMIT 1");
@@ -399,7 +435,8 @@ try {
                  category = :category,
                  type = :type,
                  quantity = :quantity,
-                 status = :status
+                 status = :status,
+                 is_private = :is_private
              WHERE id = :id"
         );
 
@@ -409,6 +446,7 @@ try {
             "type" => $data["type"],
             "quantity" => $data["quantity"],
             "status" => $data["status"],
+            "is_private" => $willBePrivate ? 1 : 0,
             "id" => $itemId
         ]);
 
@@ -419,13 +457,19 @@ try {
 
         insertItemLocations($pdo, $itemId, $data["storageLocations"]);
 
-        addActivityLog(
-            $pdo,
-            $itemId,
-            $memberId,
-            "update",
-            "แก้ไขข้อมูลสิ่งของ: " . $data["name"]
-        );
+        if ($willBePrivate) {
+            // Becoming (or staying) private: remove earlier history of this item and log nothing new.
+            $purge = $pdo->prepare("DELETE FROM activity_logs WHERE item_id = :id");
+            $purge->execute(["id" => $itemId]);
+        } else {
+            addActivityLog(
+                $pdo,
+                $itemId,
+                $memberId,
+                "update",
+                "แก้ไขข้อมูลสิ่งของ: " . $data["name"]
+            );
+        }
 
         $pdo->commit();
 
@@ -446,7 +490,8 @@ try {
         $pdo->beginTransaction();
 
         $statement = $pdo->prepare(
-            "SELECT name FROM items WHERE id = :id FOR UPDATE"
+            "SELECT i.name, i.is_private FROM items i
+             WHERE i.id = :id AND " . itemVisibleSql("i") . " FOR UPDATE"
         );
         $statement->execute(["id" => $itemId]);
         $item = $statement->fetch(PDO::FETCH_ASSOC);
@@ -467,13 +512,19 @@ try {
             if ($e->getCode() !== "42S02") throw $e;
         }
 
-        addActivityLog(
-            $pdo,
-            $itemId,
-            $memberId,
-            "delete",
-            "ลบสิ่งของ: " . $item["name"]
-        );
+        if ((int) $item["is_private"] === 1) {
+            // No log entry, and remove old ones: they would otherwise become public once the item is gone.
+            $purge = $pdo->prepare("DELETE FROM activity_logs WHERE item_id = :id");
+            $purge->execute(["id" => $itemId]);
+        } else {
+            addActivityLog(
+                $pdo,
+                $itemId,
+                $memberId,
+                "delete",
+                "ลบสิ่งของ: " . $item["name"]
+            );
+        }
 
         $delete = $pdo->prepare(
             "DELETE FROM items WHERE id = :id"
@@ -497,6 +548,9 @@ try {
     }
 
     error_log($e->getMessage());
+    if ($hint = privacySchemaHint($e)) {
+        sendJson(["error" => $hint], 500);
+    }
     sendJson(["error" => "เกิดข้อผิดพลาดในการบันทึกข้อมูล"], 500);
 
 } catch (Throwable $e) {

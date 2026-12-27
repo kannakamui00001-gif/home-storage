@@ -87,3 +87,30 @@ function requireAdmin(): array
     }
     return $user;
 }
+
+// ---- Private items -------------------------------------------------------
+// A private item (items.is_private = 1) is visible only to the member who created it (items.created_by).
+// Every query that reads items, or anything attached to an item, must use these helpers.
+
+/** SQL condition: the logged-in member may see this item. $alias is always a literal table alias. */
+function itemVisibleSql(string $alias = "i"): string
+{
+    $me = (int) (authCurrentUser()["id"] ?? 0);
+    return "({$alias}.is_private = 0 OR {$alias}.created_by = {$me})";
+}
+
+/** Sub-select with the ids of private items the logged-in member must NOT see. */
+function hiddenItemIdsSql(): string
+{
+    $me = (int) (authCurrentUser()["id"] ?? 0);
+    return "SELECT id FROM items WHERE is_private = 1 AND (created_by IS NULL OR created_by <> {$me})";
+}
+
+/** Friendly message when private_items_migration.sql has not been run yet. */
+function privacySchemaHint(Throwable $e): ?string
+{
+    if ($e instanceof PDOException && $e->getCode() === "42S22" && stripos($e->getMessage(), "is_private") !== false) {
+        return "ຖານຂໍ້ມູນຍັງບໍ່ໄດ້ອັບເດດ ກະລຸນາ run ໄຟລ໌ api/private_items_migration.sql ໃນ phpMyAdmin ກ່ອນ";
+    }
+    return null;
+}

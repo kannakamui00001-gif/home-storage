@@ -31,15 +31,18 @@ try {
         $data = json_decode(file_get_contents("php://input"), true);
         if (!is_array($data)) historyJson(["error" => "ຂໍ້ມູນບໍ່ຖືກຕ້ອງ"], 400);
 
+        // Never delete history that belongs to another member's private item (the admin cannot see it either).
+        $deletable = "(item_id IS NULL OR item_id NOT IN (" . hiddenItemIdsSql() . "))";
+
         $mode = $data["mode"] ?? "";
         if ($mode === "all") {
-            $deleted = $pdo->exec("DELETE FROM activity_logs");
+            $deleted = $pdo->exec("DELETE FROM activity_logs WHERE {$deletable}");
         } elseif ($mode === "latest") {
             $count = filter_var($data["count"] ?? null, FILTER_VALIDATE_INT);
             if ($count === false || $count < 1 || $count > 1000) {
                 historyJson(["error" => "ຈຳນວນທີ່ຈະລົບຕ້ອງຢູ່ລະຫວ່າງ 1-1000 ລາຍການ"], 400);
             }
-            $deleted = $pdo->exec("DELETE FROM activity_logs ORDER BY created_at DESC, id DESC LIMIT " . (int) $count);
+            $deleted = $pdo->exec("DELETE FROM activity_logs WHERE {$deletable} ORDER BY created_at DESC, id DESC LIMIT " . (int) $count);
         } elseif ($mode === "selected") {
             $ids = $data["ids"] ?? null;
             if (!is_array($ids) || count($ids) < 1 || count($ids) > 200) {
@@ -52,7 +55,7 @@ try {
                 $clean[] = (int) $valid;
             }
             $clean = array_values(array_unique($clean));
-            $statement = $pdo->prepare("DELETE FROM activity_logs WHERE id IN (" . implode(",", array_fill(0, count($clean), "?")) . ")");
+            $statement = $pdo->prepare("DELETE FROM activity_logs WHERE {$deletable} AND id IN (" . implode(",", array_fill(0, count($clean), "?")) . ")");
             $statement->execute($clean);
             $deleted = $statement->rowCount();
         } else {
@@ -69,7 +72,8 @@ try {
     $memberId = trim($_GET["memberId"] ?? "");
     $search = trim($_GET["q"] ?? "");
 
-    $where = [];
+    // Logs of other members' private items are never shown (logs whose item no longer exists stay visible).
+    $where = ["(i.id IS NULL OR " . itemVisibleSql("i") . ")"];
     $params = [];
 
     if ($action !== "" && in_array($action, ["create", "update", "delete", "borrow", "return"], true)) {
@@ -117,5 +121,8 @@ try {
     historyJson(["activities" => $rows]);
 } catch (Throwable $e) {
     error_log($e->getMessage());
+    if ($hint = privacySchemaHint($e)) {
+        historyJson(["error" => $hint], 500);
+    }
     historyJson(["error" => "ດຳເນີນການກັບປະຫວັດກິດຈະກຳບໍ່ສຳເລັດ"], 500);
 }

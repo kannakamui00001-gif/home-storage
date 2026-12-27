@@ -44,6 +44,7 @@ try {
             FROM borrow_records br JOIN items i ON i.id = br.item_id
             LEFT JOIN members bm ON bm.id = br.borrower_member_id
             LEFT JOIN members rm ON rm.id = br.returned_by_member_id
+            WHERE " . itemVisibleSql("i") . "
             ORDER BY br.borrowed_at DESC, br.id DESC LIMIT 500");
         borrowJson(["records" => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
     }
@@ -60,7 +61,8 @@ try {
     if ($itemId === "" || !in_array($action, ["borrow", "return"], true)) borrowJson(["error" => "ຂໍ້ມູນລາຍການບໍ່ຄົບ"], 400);
 
     $pdo->beginTransaction();
-    $itemStmt = $pdo->prepare("SELECT id, name, status FROM items WHERE id = ? FOR UPDATE");
+    // An item the member may not see is reported as "not found".
+    $itemStmt = $pdo->prepare("SELECT i.id, i.name, i.status, i.is_private FROM items i WHERE i.id = ? AND " . itemVisibleSql("i") . " FOR UPDATE");
     $itemStmt->execute([$itemId]);
     $item = $itemStmt->fetch(PDO::FETCH_ASSOC);
     if (!$item) {
@@ -83,7 +85,7 @@ try {
         }
         $insert = $pdo->prepare("INSERT INTO borrow_records (item_id, borrower_member_id) VALUES (?, ?)");
         $insert->execute([$itemId, $memberId]);
-        writeBorrowActivity($pdo, $itemId, $memberId, "borrow", "ເອົາ {$item['name']} ໄປໃຊ້ງານ");
+        if ((int)$item["is_private"] !== 1) writeBorrowActivity($pdo, $itemId, $memberId, "borrow", "ເອົາ {$item['name']} ໄປໃຊ້ງານ");
         $message = "ບັນທຶກການນຳໄປໃຊ້ງານແລ້ວ";
     } else {
         if (!$active) {
@@ -96,7 +98,7 @@ try {
             $pdo->rollBack();
             borrowJson(["error" => "ລາຍການນີ້ຖືກຄືນແລ້ວ ກະລຸນາໂຫຼດໃໝ່"], 409);
         }
-        writeBorrowActivity($pdo, $itemId, $memberId, "return", "ເອົາ {$item['name']} ມາຄືນ");
+        if ((int)$item["is_private"] !== 1) writeBorrowActivity($pdo, $itemId, $memberId, "return", "ເອົາ {$item['name']} ມາຄືນ");
         $message = "ບັນທຶກການຄືນສຳເລັດ";
     }
     $pdo->commit();
@@ -104,5 +106,8 @@ try {
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log($e->getMessage());
+    if ($hint = privacySchemaHint($e)) {
+        borrowJson(["error" => $hint], 500);
+    }
     borrowJson(["error" => "ເກີດຂໍ້ຜິດພາດໃນລະບົບຢືມ-ຄືນ"], 500);
 }

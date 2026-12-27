@@ -160,3 +160,37 @@ Admins get a "ລົບປະຫວັດ" button on the History page: delete th
   Tick the rows (or the top checkbox for all shown rows), then press "ລົບທີ່ເລືອກ".
   Works together with the search/filter boxes, so you can filter first and then tick.
 - No database change is needed. Files: index.html, style.css, app.js, api/history.php.
+
+
+PRIVATE ITEMS (DEC 2026)
+========================
+When adding or editing an item, tick "ສິ່ງຂອງສ່ວນຕົວ". A private item is visible ONLY to the member who added it.
+Other members and admins do not see it on any page, in search, dashboard totals, reports, borrow lists or history.
+
+INSTALL
+1. Copy the files in this update over the existing ones (keep your api/db.php).
+2. Run api/private_items_migration.sql ONCE in phpMyAdmin (database home_storage).
+3. Download a NEW backup afterwards (see "Backups" below). Press Ctrl+F5 in the browser.
+
+RULES
+- Only the member who added an item (items.created_by) can make it private or public again.
+  Items that were added before accounts existed (no owner) cannot be made private.
+- Private items leave no trace in the activity history: nothing is logged for them, and the history
+  they had before being made private is deleted. Deleting a private item removes its history too.
+- The owner can still borrow/return and edit their own private items. An item that is currently in use
+  cannot be edited, so it cannot be switched to private until it is returned (existing rule).
+- Admin "clear history" never deletes history that belongs to somebody else's private item.
+- If a member is disabled, their private items stay hidden until the member is enabled again.
+
+BACKUPS (important)
+- Backup files do NOT contain private items (the admin can read the file, so they must stay out).
+  Restore does not delete private items either. The result: private items are not protected by the backup.
+  If the whole database is lost, private items are lost with it. Keep your own copy of the database
+  (phpMyAdmin > Export) if they matter.
+- Backups made before this update cannot be restored (the items table has a new column).
+
+LIMITS
+- This hides items inside the application. It is not encryption: anyone who can open the database
+  directly (phpMyAdmin, MySQL Workbench) can still read everything.
+- A location that only holds somebody's private item still cannot be deleted. The message says the
+  location still has items, without saying whose or which.

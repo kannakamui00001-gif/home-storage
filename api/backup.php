@@ -14,6 +14,18 @@ function backupTableList(PDO $pdo): array {
     $rows = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM);
     return array_values(array_filter($rows, static fn($row) => (string)$row[0] !== "login_attempts"));
 }
+// Private items belong to their owner only, so a backup (which the admin can read) must not contain them,
+// and a restore must not delete them. These conditions select the rows that are NOT private.
+function backupWhere(string $table): string {
+    $privateIds = "(SELECT id FROM items WHERE is_private = 1)";
+    $filters = [
+        "items"          => "is_private = 0",
+        "item_locations" => "item_id NOT IN {$privateIds}",
+        "activity_logs"  => "(item_id IS NULL OR item_id NOT IN {$privateIds})",
+        "borrow_records" => "item_id NOT IN {$privateIds}",
+    ];
+    return isset($filters[$table]) ? " WHERE " . $filters[$table] : "";
+}
 function quoteIdentifier(string $name): string {
     if (!preg_match('/^[A-Za-z0-9_]+$/', $name)) throw new RuntimeException("Invalid database identifier");
     return '`' . $name . '`';
@@ -28,7 +40,7 @@ try {
             $table = (string)$tableRow[0];
             $quoted = quoteIdentifier($table);
             $columns = $pdo->query("SHOW COLUMNS FROM {$quoted}")->fetchAll(PDO::FETCH_ASSOC);
-            $rows = $pdo->query("SELECT * FROM {$quoted}")->fetchAll(PDO::FETCH_ASSOC);
+            $rows = $pdo->query("SELECT * FROM {$quoted}" . backupWhere($table))->fetchAll(PDO::FETCH_ASSOC);
             $payload["tables"][$table] = ["columns" => array_map(static fn($column) => $column["Field"], $columns), "rows" => $rows];
         }
         // Encode and validate the complete document before sending it.
@@ -83,13 +95,18 @@ try {
         foreach ($entry["rows"] as $row) {
             if (!is_array($row) || array_diff($currentColumns, array_keys($row)) || array_diff(array_keys($row), $currentColumns)) backupRespond(["error" => "ຂໍ້ມູນໃນ Backup ຂອງ {$table} ບໍ່ຖືກຕ້ອງ"], 400);
         }
-        $validated[$table] = ["columns" => $currentColumns, "rows" => $entry["rows"]];
+        $rowsToRestore = $entry["rows"];
+        if ($table === "items") {
+            // A backup never contains private items; ignore any that a hand-edited file might add.
+            $rowsToRestore = array_values(array_filter($rowsToRestore, static fn($row) => (int)($row["is_private"] ?? 0) !== 1));
+        }
+        $validated[$table] = ["columns" => $currentColumns, "rows" => $rowsToRestore];
     }
 
     $pdo->exec("SET FOREIGN_KEY_CHECKS = 0");
     try {
         $pdo->beginTransaction();
-        foreach ($currentTableNames as $table) $pdo->exec("DELETE FROM " . quoteIdentifier($table));
+        foreach ($currentTableNames as $table) $pdo->exec("DELETE FROM " . quoteIdentifier($table) . backupWhere($table));
         foreach ($validated as $table => $entry) {
             if (!$entry["rows"]) continue;
             $columnSql = implode(", ", array_map("quoteIdentifier", $entry["columns"]));

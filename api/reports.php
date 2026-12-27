@@ -18,13 +18,15 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
 }
 
 try {
+    $visible = itemVisibleSql("i"); // private items of other members are left out of every total
     $summaryQuery = $pdo->query(
         "SELECT
             COUNT(*) AS totalRecords,
             COALESCE(SUM(quantity), 0) AS totalQuantity,
             COALESCE(SUM(CASE WHEN status = 'available' THEN quantity ELSE 0 END), 0) AS availableQuantity,
             COALESCE(SUM(CASE WHEN status = 'unknown' THEN quantity ELSE 0 END), 0) AS unknownQuantity
-         FROM items"
+         FROM items i
+         WHERE {$visible}"
     );
     $summary = $summaryQuery->fetch(PDO::FETCH_ASSOC) ?: [];
 
@@ -33,7 +35,8 @@ try {
             COALESCE(NULLIF(TRIM(category), ''), 'ບໍ່ລະບຸໝວດໝູ່') AS category,
             COUNT(*) AS records,
             COALESCE(SUM(quantity), 0) AS quantity
-         FROM items
+         FROM items i
+         WHERE {$visible}
          GROUP BY COALESCE(NULLIF(TRIM(category), ''), 'ບໍ່ລະບຸໝວດໝູ່')
          ORDER BY quantity DESC, category ASC"
     );
@@ -49,7 +52,8 @@ try {
             END AS statusLabel,
             COUNT(*) AS records,
             COALESCE(SUM(quantity), 0) AS quantity
-         FROM items
+         FROM items i
+         WHERE {$visible}
          GROUP BY status
          ORDER BY quantity DESC"
     );
@@ -64,6 +68,7 @@ try {
          FROM item_locations il
          INNER JOIN locations l ON l.id = il.location_id
          INNER JOIN items i ON i.id = il.item_id
+         WHERE {$visible}
          GROUP BY l.id, l.name
          ORDER BY quantity DESC, l.name ASC"
     );
@@ -97,5 +102,8 @@ try {
     ]);
 } catch (Throwable $error) {
     error_log("Reports API error: " . $error->getMessage());
+    if ($hint = privacySchemaHint($error)) {
+        reportsJson(["error" => $hint], 500);
+    }
     reportsJson(["error" => "ບໍ່ສາມາດສ້າງລາຍງານໄດ້ ກະລຸນາກວດສອບຕາຕະລາງ items, item_locations ແລະ locations"], 500);
 }

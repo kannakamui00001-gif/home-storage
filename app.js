@@ -297,6 +297,9 @@ const itemCategory = document.getElementById("itemCategory");
 const itemType = document.getElementById("itemType");
 const itemQuantity = document.getElementById("itemQuantity");
 const itemStatus = document.getElementById("itemStatus");
+const itemPrivate = document.getElementById("itemPrivate");
+const itemPrivateHint = document.getElementById("itemPrivateHint");
+const ITEM_PRIVATE_HINT = itemPrivateHint ? itemPrivateHint.textContent : "";
 const itemFormTitle = document.querySelector(".form-heading h2");
 const itemSubmitBtn = itemForm.querySelector('button[type="submit"]');
 
@@ -402,7 +405,13 @@ function renderItems(data) {
                 row.appendChild(td);
             });
 
-        
+        if (item.isPrivate) {
+            const badge = document.createElement("span");
+            badge.className = "private-badge";
+            badge.textContent = "🔒 ສ່ວນຕົວ";
+            row.children[1].append(" ", badge);
+        }
+
         // ตำแหน่งจัดเก็บ
         const locationTd = document.createElement("td");
         const savedLocations = item.storageLocations || [];
@@ -625,6 +634,8 @@ addItemBtn.addEventListener("click", function () {
     editingItemId = null;
 
     itemForm.reset();
+    itemPrivate.disabled = false;
+    itemPrivateHint.textContent = ITEM_PRIVATE_HINT;
     itemFormTitle.textContent = "เพิ่มสิ่งของใหม่";
     itemSubmitBtn.textContent = "บันทึกสิ่งของ";
 
@@ -743,6 +754,10 @@ itemForm.addEventListener("submit", async function (event) {
         status: itemStatus.value,
         storageLocations: storageLocations
     };
+    // Only the owner may change this setting; for someone else's public item the box is disabled and not sent.
+    if (!itemPrivate.disabled) {
+        itemData.isPrivate = itemPrivate.checked;
+    }
 
     // เลือก POST หรือ PUT ตามสถานะการแก้ไข
     const isEditing = editingItemId !== null;
@@ -874,6 +889,11 @@ function editItem(id) {
     itemType.value = item.type || "quantity";
     itemQuantity.value = item.quantity;
     itemStatus.value = item.status;
+    itemPrivate.checked = Boolean(item.isPrivate);
+    itemPrivate.disabled = !item.isOwner;
+    itemPrivateHint.textContent = item.isOwner
+        ? ITEM_PRIVATE_HINT
+        : "ມີແຕ່ເຈົ້າຂອງສິ່ງຂອງ (ຜູ້ທີ່ເພີ່ມເຂົ້າລະບົບ) ທີ່ປ່ຽນເປັນສິ່ງຂອງສ່ວນຕົວໄດ້.";
 
     // ล้างตำแหน่งที่แสดงอยู่ก่อน
     itemLocationsContainer.replaceChildren();
